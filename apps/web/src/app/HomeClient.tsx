@@ -8,12 +8,11 @@ import { Button } from "@/components/ui/Button";
 import { GlassCard, GlassPanel } from "@/components/ui/Glass";
 import { ScrollProgress } from "@/components/motion/ScrollProgress";
 import { brand } from "@/lib/brand";
-import { basq } from "@/lib/basq";
 import { bsak } from "@/lib/bsak";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
-const TOURNAMENT_BANNERS = [bsak, basq] as const;
+const TOURNAMENT_BANNERS = [bsak] as const;
 
 export function HomeClient() {
   const { user } = useAuth();
@@ -38,7 +37,7 @@ export function HomeClient() {
       </div>
 
       <div className="mx-auto max-w-[1280px] px-3 pb-6 pt-[5.5rem] md:px-6 md:pb-10 md:pt-28">
-        <div className="mb-3 grid gap-2 sm:mb-4 sm:grid-cols-2 sm:gap-3">
+        <div className="mb-3 sm:mb-4">
           {TOURNAMENT_BANNERS.map((t, i) => (
             <motion.div
               key={t.href}
@@ -56,7 +55,7 @@ export function HomeClient() {
                     alt={`${t.name} — ${t.tagline}`}
                     fill
                     className="object-cover object-center transition duration-500 group-hover:scale-[1.03]"
-                    sizes="(max-width: 640px) 100vw, 640px"
+                    sizes="(max-width: 1280px) 100vw, 1280px"
                     priority
                   />
                   <div className="absolute inset-0 bg-gradient-to-r from-racing/80 via-racing/35 to-transparent" />
