@@ -118,7 +118,7 @@ export default function BsakTournamentPage() {
                         </h4>
                       </div>
                       <span className="shrink-0 rounded-full border border-lime/35 bg-lime/15 px-3 py-1 text-xs font-semibold text-lime">
-                        {row.slots} {row.slots === 1 ? "vaga" : "vagas"}
+                        {row.slots} vagas
                       </span>
                     </div>
                     <p className="mt-4 font-display text-xl leading-tight text-white sm:text-2xl">
