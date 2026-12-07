@@ -9,20 +9,121 @@ export const bsak = {
   href: "/torneios/bsak",
   finals: {
     dates: "9 / 10 / 11 JUL",
-    stage: "Rio de Janeiro",
+    datesLabel: "9 a 11 de julho",
+    stage: "Betim / MG",
     slots: 60,
   },
   classificatorias: [
-    { dates: "5 / 6 / 7 ABR", stage: "Amazonas", slots: 2, entries: 70, share: 0.023 },
-    { dates: "12 / 13 / 14 ABR", stage: "Mato Grosso", slots: 2, entries: 90, share: 0.03 },
-    { dates: "19 / 20 / 21 ABR", stage: "Pernambuco", slots: 2, entries: 140, share: 0.047 },
-    { dates: "26 / 27 / 28 ABR", stage: "Bahia", slots: 2, entries: 190, share: 0.063 },
-    { dates: "3 / 4 / 5 MAI", stage: "Santa Catarina", slots: 2, entries: 210, share: 0.07 },
-    { dates: "10 / 11 / 12 MAI", stage: "Rio Grande do Sul", slots: 2, entries: 260, share: 0.087 },
-    { dates: "17 / 18 / 19 MAI", stage: "Paraná", slots: 3, entries: 280, share: 0.093 },
-    { dates: "24 / 25 / 26 MAI", stage: "Minas Gerais", slots: 5, entries: 420, share: 0.14 },
-    { dates: "17 / 18 / 19 / 20 JUN", stage: "São Paulo", slots: 30, entries: 900, share: 0.3 },
-    { dates: "21 a 27 JUN", stage: "Rio de Janeiro", slots: 10, entries: 440, share: 0.147 },
+    {
+      month: "FEV",
+      monthLabel: "Fevereiro",
+      dates: "15–18 e 22–24 FEV",
+      datesShort: "15 a 24 FEV",
+      stage: "Amazonas",
+      uf: "AM",
+      slots: 2,
+      entries: 70,
+      share: 0.023,
+    },
+    {
+      month: "MAR",
+      monthLabel: "Março",
+      dates: "1–4 e 8–10 MAR",
+      datesShort: "1 a 10 MAR",
+      stage: "Mato Grosso",
+      uf: "MT",
+      slots: 2,
+      entries: 90,
+      share: 0.03,
+    },
+    {
+      month: "MAR",
+      monthLabel: "Março",
+      dates: "15–18 e 22–24 MAR",
+      datesShort: "15 a 24 MAR",
+      stage: "Pernambuco",
+      uf: "PE",
+      slots: 2,
+      entries: 140,
+      share: 0.047,
+    },
+    {
+      month: "MAR",
+      monthLabel: "Março",
+      dates: "29–31 MAR e 5–8 ABR",
+      datesShort: "29 MAR a 8 ABR",
+      stage: "Bahia",
+      uf: "BA",
+      slots: 2,
+      entries: 190,
+      share: 0.063,
+    },
+    {
+      month: "ABR",
+      monthLabel: "Abril",
+      dates: "12–15 e 19–20 ABR",
+      datesShort: "12 a 20 ABR",
+      stage: "Santa Catarina",
+      uf: "SC",
+      slots: 2,
+      entries: 210,
+      share: 0.07,
+    },
+    {
+      month: "ABR",
+      monthLabel: "Abril",
+      dates: "26–29 ABR e 3–6 MAI",
+      datesShort: "26 ABR a 6 MAI",
+      stage: "Rio Grande do Sul",
+      uf: "RS",
+      slots: 2,
+      entries: 260,
+      share: 0.087,
+    },
+    {
+      month: "MAI",
+      monthLabel: "Maio",
+      dates: "10–13 e 17–19 MAI",
+      datesShort: "10 a 19 MAI",
+      stage: "Paraná",
+      uf: "PR",
+      slots: 3,
+      entries: 280,
+      share: 0.093,
+    },
+    {
+      month: "MAI",
+      monthLabel: "Maio",
+      dates: "24 / 25 / 26 MAI",
+      datesShort: "24 a 26 MAI",
+      stage: "Minas Gerais",
+      uf: "MG",
+      slots: 5,
+      entries: 420,
+      share: 0.14,
+    },
+    {
+      month: "MAI",
+      monthLabel: "Maio",
+      dates: "24–26 · 31 MAI e 1–3 · 7–10 JUN",
+      datesShort: "24 MAI a 10 JUN",
+      stage: "São Paulo",
+      uf: "SP",
+      slots: 30,
+      entries: 900,
+      share: 0.3,
+    },
+    {
+      month: "JUN",
+      monthLabel: "Junho",
+      dates: "14–17 e 21–24 JUN",
+      datesShort: "14 a 24 JUN",
+      stage: "Rio de Janeiro",
+      uf: "RJ",
+      slots: 10,
+      entries: 440,
+      share: 0.147,
+    },
   ],
   finalsPrizes: [
     { place: "1º", amount: 180_000 },
@@ -45,52 +146,52 @@ export const bsak = {
     {
       stage: "SP",
       total: 60_000,
-      places: [27_000, 15_000, 9_000, 5_400, 3_600],
+      places: [30_000, 12_000, 9_000, 6_000, 3_000],
     },
     {
       stage: "RJ",
       total: 30_000,
-      places: [13_500, 7_500, 4_500, 2_700, 1_800],
+      places: [15_000, 6_000, 4_500, 3_000, 1_500],
     },
     {
       stage: "MG",
       total: 28_000,
-      places: [12_600, 7_000, 4_200, 2_520, 1_680],
+      places: [14_000, 5_600, 4_200, 2_800, 1_400],
     },
     {
       stage: "PR",
       total: 18_000,
-      places: [8_100, 4_500, 2_700, 1_620, 1_080],
+      places: [9_000, 3_600, 2_700, 1_800, 900],
     },
     {
       stage: "RS",
       total: 18_000,
-      places: [8_100, 4_500, 2_700, 1_620, 1_080],
+      places: [9_000, 3_600, 2_700, 1_800, 900],
     },
     {
       stage: "SC",
       total: 14_000,
-      places: [6_300, 3_500, 2_100, 1_260, 840],
+      places: [7_000, 4_900, 2_100],
     },
     {
       stage: "BA",
       total: 12_000,
-      places: [5_400, 3_000, 1_800, 1_080, 720],
+      places: [6_000, 4_200, 1_800],
     },
     {
       stage: "PE",
       total: 10_000,
-      places: [4_500, 2_500, 1_500, 900, 600],
+      places: [5_000, 3_500, 1_500],
     },
     {
       stage: "MT",
       total: 6_000,
-      places: [2_700, 1_500, 900, 540, 360],
+      places: [3_900, 2_100],
     },
     {
       stage: "AM",
       total: 4_000,
-      places: [1_800, 1_000, 600, 360, 240],
+      places: [2_600, 1_400],
     },
   ],
   qualifierPrizePool: 200_000,
@@ -102,4 +203,23 @@ export function formatBRL(reais: number) {
     currency: "BRL",
     maximumFractionDigits: 0,
   });
+}
+
+export function groupClassificatoriasByMonth() {
+  const groups: {
+    month: string;
+    monthLabel: string;
+    rows: (typeof bsak.classificatorias)[number][];
+  }[] = [];
+
+  for (const row of bsak.classificatorias) {
+    const last = groups[groups.length - 1];
+    if (last && last.month === row.month) {
+      last.rows.push(row);
+    } else {
+      groups.push({ month: row.month, monthLabel: row.monthLabel, rows: [row] });
+    }
+  }
+
+  return groups;
 }
