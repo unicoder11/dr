@@ -164,10 +164,10 @@ export default function BsakTournamentPage() {
 
       <GlassPanel className="mt-4 !rounded-2xl p-5 md:p-8">
         <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-lime">Como funciona</p>
-        <h2 className="mt-2 font-display text-3xl text-white md:text-4xl">Do estado à final</h2>
+        <h2 className="mt-2 font-display text-3xl text-white md:text-4xl">De seu estado à final</h2>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-silver md:text-base">
           Corra nas classificatórias pelo Brasil, garanta uma das {totalSlots} vagas para a final e
-          dispute o poço de {bsak.tagline.toLowerCase()}.
+          dispute o prêmio de {bsak.tagline.toLowerCase()}.
         </p>
         <ol className="mt-8 grid gap-6 md:grid-cols-3">
           {[
