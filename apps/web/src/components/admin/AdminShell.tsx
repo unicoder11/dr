@@ -15,6 +15,7 @@ const NAV: { href: string; label: string; exact?: boolean }[] = [
   { href: "/admin/modalidades", label: "Modalidades" },
   { href: "/admin/feature-flags", label: "Flags" },
   { href: "/admin/financeiro", label: "Financeiro" },
+  { href: "/admin/bsak", label: "BSAK" },
   { href: "/admin/auditoria", label: "Auditoria" },
   { href: "/admin/relatorios", label: "Relatórios" },
 ];

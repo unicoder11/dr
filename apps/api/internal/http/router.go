@@ -18,6 +18,7 @@ import (
 	"github.com/desafiosreais/dr/apps/api/internal/modules/media"
 	"github.com/desafiosreais/dr/apps/api/internal/modules/notifications"
 	"github.com/desafiosreais/dr/apps/api/internal/modules/ops"
+	"github.com/desafiosreais/dr/apps/api/internal/modules/tournaments"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -63,6 +64,8 @@ func NewRouter(cfg config.Config, db *pgxpool.Pool) http.Handler {
 	comH := handlers.CommunityHandler{Svc: communitySvc, SiteURL: cfg.SiteURL}
 	arH := handlers.ArenasHandler{Svc: arenaSvc}
 	mediaH := handlers.MediaHandler{Svc: mediaSvc}
+	tournamentSvc := tournaments.NewService(db)
+	tourH := handlers.TournamentsHandler{Svc: tournamentSvc}
 
 	mux.HandleFunc("GET /healthz", health.Healthz)
 	mux.HandleFunc("GET /readyz", health.Readyz)
@@ -106,6 +109,13 @@ func NewRouter(cfg config.Config, db *pgxpool.Pool) http.Handler {
 	mux.HandleFunc("GET /api/v1/media/{id}", mediaH.GetMeta)
 	mux.HandleFunc("GET /media/{id}", mediaH.Serve)
 	mux.HandleFunc("GET /api/v1/live", mediaH.ListLive)
+
+	mux.HandleFunc("GET /api/v1/tournaments/events", tourH.ListEvents)
+	mux.HandleFunc("GET /api/v1/tournaments/events/{idOrSlug}", tourH.GetEvent)
+	mux.Handle("POST /api/v1/tournaments/events/{idOrSlug}/register-pay", middleware.RequireAuth(http.HandlerFunc(tourH.RegisterAndPay)))
+	mux.Handle("GET /api/v1/me/tournament-registrations", middleware.RequireAuth(http.HandlerFunc(tourH.ListMine)))
+	mux.Handle("GET /api/v1/admin/tournament-registrations", middleware.RequireAuth(middleware.RequireAdmin(http.HandlerFunc(tourH.AdminList))))
+
 	mux.HandleFunc("GET /api/v1/challenges/{idOrSlug}/participants", partH.List)
 	mux.Handle("POST /api/v1/challenges/{idOrSlug}/join", middleware.RequireAuth(http.HandlerFunc(partH.Join)))
 	mux.Handle("POST /api/v1/challenges/{idOrSlug}/pay-join", middleware.RequireAuth(http.HandlerFunc(partH.PayAndJoin)))

@@ -5,6 +5,9 @@ export const bsak = {
   tagline: "R$ 700 mil em prêmios",
   guaranteed: "700K GARANTIDO",
   entryFeeReais: 250,
+  entryFeeCents: 25_000,
+  series: "BSAK",
+  season: "2026",
   banner: "/brand/bsak-banner.jpg",
   href: "/torneios/bsak",
   finals: {
@@ -205,14 +208,16 @@ export function formatBRL(reais: number) {
   });
 }
 
-export function groupClassificatoriasByMonth() {
+export type BsakStage = (typeof bsak.classificatorias)[number];
+
+export function groupClassificatoriasByMonth(rows: readonly BsakStage[] = bsak.classificatorias) {
   const groups: {
     month: string;
     monthLabel: string;
-    rows: (typeof bsak.classificatorias)[number][];
+    rows: BsakStage[];
   }[] = [];
 
-  for (const row of bsak.classificatorias) {
+  for (const row of rows) {
     const last = groups[groups.length - 1];
     if (last && last.month === row.month) {
       last.rows.push(row);
@@ -223,3 +228,26 @@ export function groupClassificatoriasByMonth() {
 
   return groups;
 }
+
+export function getBsakStageByUf(uf: string): BsakStage | undefined {
+  const key = uf.trim().toUpperCase();
+  return bsak.classificatorias.find((row) => row.uf === key);
+}
+
+export function bsakEventSlug(uf: string) {
+  return `bsak-${bsak.season}-${uf.trim().toLowerCase()}`;
+}
+
+export function bsakStageHref(uf: string) {
+  return `/torneios/bsak/${uf.trim().toUpperCase()}`;
+}
+
+export function bsakInscreverHref(uf: string) {
+  return `/torneios/bsak/inscrever?uf=${uf.trim().toUpperCase()}`;
+}
+
+export function qualifierPrizeForUf(uf: string) {
+  return bsak.qualifierPrizes.find((q) => q.stage === uf.trim().toUpperCase());
+}
+
+export const bsakUfs = bsak.classificatorias.map((row) => row.uf);

@@ -1,11 +1,23 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
+import { api, type TournamentRegistration } from "@/lib/api";
+import { bsak, bsakStageHref, formatBRL } from "@/lib/bsak";
 
 export default function AppHubPage() {
   const { user, loading, logout } = useAuth();
+  const [regs, setRegs] = useState<TournamentRegistration[]>([]);
+
+  useEffect(() => {
+    if (!user) return;
+    api
+      .myTournamentRegistrations()
+      .then(setRegs)
+      .catch(() => setRegs([]));
+  }, [user]);
 
   if (!loading && !user) {
     return (
@@ -25,6 +37,8 @@ export default function AppHubPage() {
     return <div className="px-6 py-32 text-center text-silver">Carregando...</div>;
   }
 
+  const paidRegs = regs.filter((r) => r.payment_status === "paid");
+
   return (
     <div className="mx-auto max-w-4xl px-6 py-28">
       <p className="text-lime font-display tracking-widest">HUB</p>
@@ -34,6 +48,52 @@ export default function AppHubPage() {
           @{user.username}
         </Link>
       </p>
+
+      <section className="mt-10 rounded-2xl border border-lime/35 bg-lime/10 p-5 md:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-lime">
+              Minha inscrição · {bsak.name}
+            </p>
+            <h2 className="mt-2 font-display text-3xl text-white">Campeonato amador</h2>
+          </div>
+          <Button href="/#agenda" variant="ghost" className="!text-xs">
+            Nova inscrição
+          </Button>
+        </div>
+        {paidRegs.length === 0 ? (
+          <p className="mt-4 text-sm text-silver">
+            Você ainda não está inscrito em nenhuma etapa. Escolha seu estado e pague{" "}
+            {formatBRL(bsak.entryFeeReais)}.
+          </p>
+        ) : (
+          <ul className="mt-5 space-y-3">
+            {paidRegs.map((r) => (
+              <li
+                key={r.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/30 px-4 py-3"
+              >
+                <div>
+                  <p className="font-display text-xl text-white">
+                    {r.event_uf} · {r.event_stage_name}
+                  </p>
+                  <p className="text-xs text-silver">{r.event_dates_label}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm font-semibold text-lime">pago</p>
+                  <Link
+                    href={bsakStageHref(r.event_uf || "")}
+                    className="text-xs text-silver hover:text-lime"
+                  >
+                    Ver etapa →
+                  </Link>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <div className="mt-10 grid gap-4 sm:grid-cols-2">
         <Link className="border border-white/10 p-5 hover:border-lime" href={`/u/${user.username}`}>
           <h2 className="font-display text-2xl text-white">Meu perfil</h2>

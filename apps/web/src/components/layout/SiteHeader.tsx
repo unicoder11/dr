@@ -9,11 +9,11 @@ import { brand } from "@/lib/brand";
 import { useAuth, userInitials } from "@/components/auth/AuthProvider";
 
 const links = [
-  { href: "/", label: "Home" },
+  { href: "/", label: "BSAK" },
+  { href: "/torneios/bsak", label: "Etapas" },
   { href: "/desafios", label: "Desafios" },
   { href: "/arenas", label: "Arenas" },
   { href: "/rankings", label: "Rankings" },
-  { href: "/media", label: "Media" },
 ];
 
 export function SiteHeader() {

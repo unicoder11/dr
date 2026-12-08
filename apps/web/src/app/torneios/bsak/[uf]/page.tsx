@@ -1,0 +1,139 @@
+import Image from "next/image";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { Button } from "@/components/ui/Button";
+import { GlassPanel } from "@/components/ui/Glass";
+import { GlassShell } from "@/components/layout/GlassShell";
+import {
+  bsak,
+  bsakInscreverHref,
+  formatBRL,
+  getBsakStageByUf,
+  qualifierPrizeForUf,
+} from "@/lib/bsak";
+
+type Props = { params: Promise<{ uf: string }> };
+
+export async function generateStaticParams() {
+  return bsak.classificatorias.map((row) => ({ uf: row.uf }));
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { uf } = await params;
+  const stage = getBsakStageByUf(uf);
+  if (!stage) return { title: "Etapa BSAK" };
+  return {
+    title: `BSAK ${stage.uf} — ${stage.stage}`,
+    description: `Classificatória BSAK em ${stage.stage}: ${stage.dates}. Inscrição ${formatBRL(bsak.entryFeeReais)}.`,
+  };
+}
+
+export default async function BsakStagePage({ params }: Props) {
+  const { uf } = await params;
+  const stage = getBsakStageByUf(uf);
+  if (!stage) notFound();
+
+  const prize = qualifierPrizeForUf(stage.uf);
+
+  return (
+    <GlassShell bg={bsak.banner}>
+      <section className="relative overflow-hidden rounded-2xl border border-white/10">
+        <div className="relative min-h-[240px] w-full md:min-h-[300px]">
+          <Image
+            src={bsak.banner}
+            alt={`BSAK ${stage.stage}`}
+            fill
+            priority
+            className="object-cover object-[30%_center]"
+            sizes="100vw"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-racing via-racing/75 to-racing/20" />
+        </div>
+        <div className="absolute inset-0 flex flex-col justify-end p-5 md:p-8">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.35em] text-lime">
+            Classificatória · {stage.uf}
+          </p>
+          <h1 className="mt-2 font-display text-4xl uppercase tracking-wide text-white md:text-6xl">
+            {stage.stage}
+          </h1>
+          <p className="mt-3 font-display text-2xl text-lime md:text-3xl">{stage.dates}</p>
+          <p className="mt-1 text-sm text-silver">Janela · {stage.datesShort}</p>
+        </div>
+      </section>
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <Stat label="Inscrição" value={formatBRL(bsak.entryFeeReais)} hint="taxa da etapa" />
+        <Stat label="Vagas p/ final" value={String(stage.slots)} hint="classificados" />
+        <Stat
+          label="Premiação etapa"
+          value={prize ? formatBRL(prize.total) : "—"}
+          hint="poço estadual"
+        />
+      </div>
+
+      <GlassPanel className="mt-4 !rounded-2xl p-5 md:p-8">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-lime">
+          Inscrição nesta etapa
+        </p>
+        <h2 className="mt-2 font-display text-3xl text-white">Garanta sua vaga</h2>
+        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-silver">
+          Pague {formatBRL(bsak.entryFeeReais)} por Pix ou cartão e confirme sua inscrição na
+          classificatória de {stage.stage}. Os melhores avançam para a final em {bsak.finals.stage}.
+        </p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Button href={bsakInscreverHref(stage.uf)}>
+            Inscrever-se · {formatBRL(bsak.entryFeeReais)}
+          </Button>
+          <Button href="/torneios/bsak#agenda" variant="ghost">
+            Ver outras etapas
+          </Button>
+        </div>
+      </GlassPanel>
+
+      {prize ? (
+        <GlassPanel className="mt-4 !rounded-2xl p-5 md:p-8">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-lime">
+            Premiação da etapa
+          </p>
+          <h2 className="mt-2 font-display text-3xl text-white">{stage.uf}</h2>
+          <ul className="mt-6 space-y-2">
+            {prize.places.map((amount, idx) => (
+              <li
+                key={`${stage.uf}-${idx}`}
+                className="flex items-center justify-between border-b border-white/5 pb-2 last:border-0"
+              >
+                <span className="text-sm text-silver">{idx + 1}º</span>
+                <span className="font-medium text-white">{formatBRL(amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </GlassPanel>
+      ) : null}
+
+      <p className="mt-4 text-sm text-silver">
+        <Link href="/torneios/bsak" className="hover:text-lime">
+          ← Voltar ao BSAK
+        </Link>
+      </p>
+    </GlassShell>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+}) {
+  return (
+    <div className="rounded-2xl border border-white/10 bg-black/30 p-4 backdrop-blur-md">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-silver">{label}</p>
+      <p className="mt-2 font-display text-3xl text-white">{value}</p>
+      {hint ? <p className="mt-1 text-xs text-silver">{hint}</p> : null}
+    </div>
+  );
+}

@@ -424,6 +424,29 @@ export const api = {
   myBookings: () => request<Booking[]>("/api/v1/me/bookings"),
   cancelBooking: (id: string) =>
     request<Booking>(`/api/v1/bookings/${id}/cancel`, { method: "POST" }),
+  tournamentEvents: (series = "BSAK") =>
+    request<TournamentEvent[]>(
+      `/api/v1/tournaments/events?series=${encodeURIComponent(series)}`,
+    ),
+  tournamentEvent: (idOrSlug: string) =>
+    request<TournamentEvent>(`/api/v1/tournaments/events/${encodeURIComponent(idOrSlug)}`),
+  registerTournamentPay: (
+    idOrSlug: string,
+    body: { method: "pix" | "card"; holder?: string; number?: string; expiry?: string; cvv?: string },
+  ) =>
+    request<TournamentRegistration>(
+      `/api/v1/tournaments/events/${encodeURIComponent(idOrSlug)}/register-pay`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    ),
+  myTournamentRegistrations: () =>
+    request<TournamentRegistration[]>("/api/v1/me/tournament-registrations"),
+  adminTournamentRegistrations: (uf?: string) =>
+    request<TournamentRegistration[]>(
+      `/api/v1/admin/tournament-registrations${uf ? `?uf=${encodeURIComponent(uf)}` : ""}`,
+    ),
   rankings: (params?: { modality?: string; season?: string }) => {
     const q = new URLSearchParams();
     if (params?.modality) q.set("modality", params.modality);
@@ -731,4 +754,41 @@ export type AdminPayment = {
   arena_name?: string;
   created_at: string;
   can_refund: boolean;
+};
+
+export type TournamentEvent = {
+  id: string;
+  series: string;
+  season: string;
+  slug: string;
+  uf: string;
+  stage_name: string;
+  dates_label: string;
+  dates_short: string;
+  month_code: string;
+  slots: number;
+  fee_cents: number;
+  status: string;
+  sort_order: number;
+  paid_count: number;
+};
+
+export type TournamentRegistration = {
+  id: string;
+  event_id: string;
+  user_id: string;
+  fee_cents: number;
+  currency: string;
+  method: string;
+  payment_status: string;
+  provider_payment_id?: string;
+  created_at: string;
+  paid_at?: string;
+  event_slug?: string;
+  event_uf?: string;
+  event_stage_name?: string;
+  event_dates_label?: string;
+  user_email?: string;
+  user_display_name?: string;
+  username?: string;
 };

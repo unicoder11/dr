@@ -3,17 +3,17 @@ import type { Metadata } from "next";
 import { Button } from "@/components/ui/Button";
 import { GlassPanel } from "@/components/ui/Glass";
 import { GlassShell } from "@/components/layout/GlassShell";
+import { BsakAgenda } from "@/components/tournaments/BsakAgenda";
 import { brand } from "@/lib/brand";
-import { bsak, formatBRL, groupClassificatoriasByMonth } from "@/lib/bsak";
+import { bsak, formatBRL } from "@/lib/bsak";
 
 export const metadata: Metadata = {
   title: "BSAK — Série Brasileira de Kart Amador",
   description:
-    "BSAK 700K garantido: classificatórias estaduais, finais em Betim/MG e R$ 700 mil em prêmios.",
+    "BSAK 700K garantido: classificatórias estaduais, finais em Betim/MG e inscrição por etapa.",
 };
 
 const totalSlots = bsak.classificatorias.reduce((acc, row) => acc + row.slots, 0);
-const scheduleGroups = groupClassificatoriasByMonth();
 
 export default function BsakTournamentPage() {
   return (
@@ -40,15 +40,18 @@ export default function BsakTournamentPage() {
             <span className="block text-lime">{bsak.guaranteed}</span>
           </h1>
           <p className="mt-3 max-w-xl text-sm text-silver md:text-base">
-            {bsak.fullNamePt}. Inscrição {formatBRL(bsak.entryFeeReais)} · finais com{" "}
+            {bsak.fullNamePt}. Inscrição {formatBRL(bsak.entryFeeReais)} por etapa · finais com{" "}
             {bsak.finals.slots} pilotos em {bsak.finals.stage}.
           </p>
+          <div className="mt-5">
+            <Button href="#agenda">Escolher estado e inscrever-se</Button>
+          </div>
         </div>
       </section>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Em prêmios" value="R$ 700 mil" hint="garantidos" />
-        <Stat label="Inscrição" value={formatBRL(bsak.entryFeeReais)} hint="por piloto" />
+        <Stat label="Inscrição" value={formatBRL(bsak.entryFeeReais)} hint="por etapa estadual" />
         <Stat
           label="Classificatórias"
           value={String(bsak.classificatorias.length)}
@@ -61,106 +64,9 @@ export default function BsakTournamentPage() {
         />
       </div>
 
-      <GlassPanel className="mt-6 overflow-hidden !rounded-2xl border-lime/25">
-        <div className="border-b border-lime/20 bg-lime/10 px-5 py-6 md:px-8 md:py-8">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-lime">
-                Agenda · destaque
-              </p>
-              <h2 className="mt-2 font-display text-3xl uppercase tracking-wide text-white md:text-5xl">
-                Classificatórias
-              </h2>
-              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-silver md:text-base">
-                Calendário atualizado das etapas estaduais. Cada estado classifica pilotos para a
-                grande final em {bsak.finals.stage}.
-              </p>
-            </div>
-            <div className="rounded-2xl border border-lime/40 bg-racing/60 px-4 py-3 text-right">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-lime">
-                Total de vagas
-              </p>
-              <p className="font-display text-4xl text-white">{totalSlots}</p>
-              <p className="text-xs text-silver">para a final</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-8 px-4 py-6 sm:px-5 md:px-8 md:py-8">
-          {scheduleGroups.map((group) => (
-            <section key={group.month} aria-labelledby={`month-${group.month}`}>
-              <div className="mb-3 flex items-center gap-3">
-                <span className="inline-flex min-w-[3.5rem] items-center justify-center rounded-full bg-lime px-3 py-1 text-xs font-bold uppercase tracking-[0.18em] text-racing">
-                  {group.month}
-                </span>
-                <h3
-                  id={`month-${group.month}`}
-                  className="font-display text-xl uppercase tracking-wide text-white md:text-2xl"
-                >
-                  {group.monthLabel}
-                </h3>
-                <span className="h-px flex-1 bg-white/10" />
-              </div>
-
-              <ul className="grid gap-3 md:grid-cols-2">
-                {group.rows.map((row) => (
-                  <li
-                    key={row.stage}
-                    className="rounded-2xl border border-white/10 bg-black/35 p-4 transition hover:border-lime/40 md:p-5"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-lime">
-                          {row.uf}
-                        </p>
-                        <h4 className="mt-1 font-display text-2xl uppercase tracking-wide text-white">
-                          {row.stage}
-                        </h4>
-                      </div>
-                      <span className="shrink-0 rounded-full border border-lime/35 bg-lime/15 px-3 py-1 text-xs font-semibold text-lime">
-                        {row.slots} vagas
-                      </span>
-                    </div>
-                    <p className="mt-4 font-display text-xl leading-tight text-white sm:text-2xl">
-                      {row.dates}
-                    </p>
-                    <p className="mt-1 text-xs text-silver">Janela da etapa · {row.datesShort}</p>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-
-          <section
-            aria-labelledby="finais-bsak"
-            className="rounded-2xl border border-lime/50 bg-gradient-to-br from-lime/20 via-black/40 to-black/20 p-5 md:p-7"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-lime">
-                  Grande final
-                </p>
-                <h3
-                  id="finais-bsak"
-                  className="mt-2 font-display text-3xl uppercase tracking-wide text-white md:text-4xl"
-                >
-                  {bsak.finals.stage}
-                </h3>
-                <p className="mt-3 font-display text-2xl text-lime md:text-3xl">
-                  {bsak.finals.dates}
-                </p>
-                <p className="mt-1 text-sm text-silver">{bsak.finals.datesLabel}</p>
-              </div>
-              <div className="rounded-2xl border border-lime/40 bg-racing/50 px-4 py-3 text-center">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-silver">
-                  Finalistas
-                </p>
-                <p className="font-display text-4xl text-white">{bsak.finals.slots}</p>
-              </div>
-            </div>
-          </section>
-        </div>
-      </GlassPanel>
+      <div className="mt-6">
+        <BsakAgenda />
+      </div>
 
       <GlassPanel className="mt-4 !rounded-2xl p-5 md:p-8">
         <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-lime">Como funciona</p>
@@ -173,13 +79,13 @@ export default function BsakTournamentPage() {
           {[
             {
               n: "01",
-              title: "Classifique no seu estado",
-              body: "Cada etapa classifica um número definido de pilotos conforme a grade local.",
+              title: "Escolha sua etapa",
+              body: "Filtre pelo seu estado, confira as datas e veja quantas vagas vão para a final.",
             },
             {
               n: "02",
-              title: "Leve o prêmio da etapa",
-              body: "Há premiação de classificação por estado — top colocados nas etapas oficiais.",
+              title: "Inscreva-se e pague",
+              body: `Taxa fixa de ${formatBRL(bsak.entryFeeReais)} por etapa — Pix ou cartão em poucos minutos.`,
             },
             {
               n: "03",
@@ -262,18 +168,17 @@ export default function BsakTournamentPage() {
       <GlassPanel className="mt-4 !rounded-2xl p-5 md:flex md:items-center md:justify-between md:gap-6 md:p-8">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-lime">
-            Desafios Reais
+            Pronto para correr
           </p>
-          <h2 className="mt-2 font-display text-3xl text-white">Quer entrar na grade?</h2>
+          <h2 className="mt-2 font-display text-3xl text-white">Escolha sua etapa agora</h2>
           <p className="mt-2 max-w-lg text-sm text-silver">
-            Crie sua conta DR, acompanhe as etapas e prepare-se para disputar a série amadora com
-            prêmio garantido.
+            Inscrição por estado com pagamento imediato. Depois você acompanha tudo em Minha área.
           </p>
         </div>
         <div className="mt-5 flex flex-wrap gap-3 md:mt-0 md:shrink-0">
-          <Button href="/cadastro">Criar conta</Button>
-          <Button href="/desafios" variant="ghost">
-            Ver desafios
+          <Button href="#agenda">Ver etapas</Button>
+          <Button href="/cadastro" variant="ghost">
+            Criar conta
           </Button>
         </div>
       </GlassPanel>
