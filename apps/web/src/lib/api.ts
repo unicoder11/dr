@@ -434,14 +434,11 @@ export const api = {
     request<TournamentTimeSlot[]>(
       `/api/v1/tournaments/events/${encodeURIComponent(idOrSlug)}/availability?date=${encodeURIComponent(date)}`,
     ),
+  /** Creates a pending hold only — inscription is not confirmed until confirmTournamentPay. */
   registerTournamentPay: (
     idOrSlug: string,
     body: {
       method: "pix" | "card";
-      holder?: string;
-      number?: string;
-      expiry?: string;
-      cvv?: string;
       full_name: string;
       cpf: string;
       phone: string;
@@ -453,6 +450,23 @@ export const api = {
   ) =>
     request<TournamentRegistration>(
       `/api/v1/tournaments/events/${encodeURIComponent(idOrSlug)}/register-pay`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    ),
+  confirmTournamentPay: (
+    registrationId: string,
+    body: {
+      method: "pix" | "card";
+      holder?: string;
+      number?: string;
+      expiry?: string;
+      cvv?: string;
+    },
+  ) =>
+    request<TournamentRegistration>(
+      `/api/v1/tournaments/registrations/${encodeURIComponent(registrationId)}/confirm-pay`,
       {
         method: "POST",
         body: JSON.stringify(body),

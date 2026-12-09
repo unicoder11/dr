@@ -38,6 +38,7 @@ export default function AppHubPage() {
   }
 
   const paidRegs = regs.filter((r) => r.payment_status === "paid");
+  const pendingRegs = regs.filter((r) => r.payment_status === "pending");
 
   return (
     <div className="mx-auto max-w-4xl px-6 py-28">
@@ -61,10 +62,39 @@ export default function AppHubPage() {
             Nova inscrição
           </Button>
         </div>
+        {pendingRegs.length > 0 ? (
+          <ul className="mt-5 space-y-3">
+            {pendingRegs.map((r) => (
+              <li
+                key={r.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3"
+              >
+                <div>
+                  <p className="font-display text-xl text-white">
+                    {r.event_uf} · {r.event_stage_name}
+                  </p>
+                  <p className="text-xs text-silver">
+                    Horário reservado — inscrição ainda não confirmada
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm font-semibold text-amber-300">aguardando pagamento</p>
+                  <Link
+                    href={`/torneios/bsak/inscrever?uf=${r.event_uf || ""}`}
+                    className="text-xs text-silver hover:text-lime"
+                  >
+                    Continuar pagamento →
+                  </Link>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {paidRegs.length === 0 ? (
-          <p className="mt-4 text-sm text-silver">
-            Você ainda não está inscrito em nenhuma etapa. Escolha seu estado e pague{" "}
-            {formatBRL(bsak.entryFeeReais)}.
+          <p className={`text-sm text-silver ${pendingRegs.length > 0 ? "mt-4" : "mt-4"}`}>
+            {pendingRegs.length > 0
+              ? "Nenhuma inscrição confirmada ainda. Conclua o pagamento acima."
+              : `Você ainda não está inscrito em nenhuma etapa. Escolha seu estado e pague ${formatBRL(bsak.entryFeeReais)}.`}
           </p>
         ) : (
           <ul className="mt-5 space-y-3">
@@ -94,7 +124,7 @@ export default function AppHubPage() {
                   ) : null}
                 </div>
                 <div className="text-right">
-                  <p className="text-sm font-semibold text-lime">pago</p>
+                  <p className="text-sm font-semibold text-lime">confirmada · paga</p>
                   <Link
                     href={bsakStageHref(r.event_uf || "")}
                     className="text-xs text-silver hover:text-lime"

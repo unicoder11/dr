@@ -196,6 +196,37 @@ func scanEvent(row scannable) (Event, error) {
 	return e, nil
 }
 
+const holdTTL = 20 * time.Minute
+
+func (s *Service) releaseExpiredHolds(ctx context.Context, eventID uuid.UUID) {
+	if s.db == nil {
+		return
+	}
+	cutoff := time.Now().UTC().Add(-holdTTL)
+	_, _ = s.db.Exec(ctx, `
+		WITH expired AS (
+			SELECT r.id AS reg_id, r.time_slot_id
+			FROM tournament_registrations r
+			WHERE r.event_id = $1
+			  AND r.payment_status = 'pending'
+			  AND r.time_slot_id IS NOT NULL
+			  AND r.created_at < $2
+		),
+		fail_regs AS (
+			UPDATE tournament_registrations r
+			SET payment_status = 'failed',
+			    raw_payload = COALESCE(r.raw_payload, '{}'::jsonb) || jsonb_build_object('hold_expired', true)
+			FROM expired e
+			WHERE r.id = e.reg_id
+			RETURNING r.time_slot_id
+		)
+		UPDATE tournament_time_slots ts
+		SET status = 'open'
+		FROM fail_regs f
+		WHERE ts.id = f.time_slot_id AND ts.status = 'held'
+	`, eventID, cutoff)
+}
+
 func (s *Service) ListAvailability(ctx context.Context, idOrSlugOrUF, date string) ([]TimeSlot, error) {
 	ev, err := s.GetEvent(ctx, idOrSlugOrUF)
 	if err != nil {
@@ -208,6 +239,8 @@ func (s *Service) ListAvailability(ctx context.Context, idOrSlugOrUF, date strin
 	if _, err := time.Parse("2006-01-02", date); err != nil {
 		return nil, ErrInvalidInput
 	}
+
+	s.releaseExpiredHolds(ctx, ev.ID)
 
 	rows, err := s.db.Query(ctx, `
 		SELECT id, event_id, starts_at, ends_at, status
@@ -236,23 +269,32 @@ func (s *Service) ListAvailability(ctx context.Context, idOrSlugOrUF, date strin
 	return out, rows.Err()
 }
 
-func (s *Service) RegisterAndPay(ctx context.Context, actor IdentityActor, idOrSlugOrUF string, in RegistrationInput) (Registration, error) {
+func (s *Service) validatePilotInput(in RegistrationInput) (fullName, cpf, phone, email, instagram string, err error) {
 	if in.Method != "pix" && in.Method != "card" {
-		return Registration{}, ErrInvalidInput
+		return "", "", "", "", "", ErrInvalidInput
 	}
-	fullName := strings.TrimSpace(in.FullName)
-	cpf := digitsOnly(in.CPF)
-	phone := digitsOnly(in.Phone)
-	email := strings.TrimSpace(strings.ToLower(in.Email))
-	instagram := normalizeInstagram(in.Instagram)
+	fullName = strings.TrimSpace(in.FullName)
+	cpf = digitsOnly(in.CPF)
+	phone = digitsOnly(in.Phone)
+	email = strings.TrimSpace(strings.ToLower(in.Email))
+	instagram = normalizeInstagram(in.Instagram)
 	if fullName == "" || len(cpf) != 11 || !validCPF(cpf) || len(phone) < 10 || !looksLikeEmail(email) || instagram == "" {
-		return Registration{}, ErrInvalidInput
+		return "", "", "", "", "", ErrInvalidInput
 	}
 	if in.WeightKG < 60 {
-		return Registration{}, ErrWeightLow
+		return "", "", "", "", "", ErrWeightLow
 	}
 	if in.TimeSlotID == uuid.Nil {
-		return Registration{}, ErrInvalidInput
+		return "", "", "", "", "", ErrInvalidInput
+	}
+	return fullName, cpf, phone, email, instagram, nil
+}
+
+// RegisterHold creates a pending inscription and holds the slot until payment is confirmed.
+func (s *Service) RegisterHold(ctx context.Context, actor IdentityActor, idOrSlugOrUF string, in RegistrationInput) (Registration, error) {
+	fullName, cpf, phone, email, instagram, err := s.validatePilotInput(in)
+	if err != nil {
+		return Registration{}, err
 	}
 
 	ev, err := s.GetEvent(ctx, idOrSlugOrUF)
@@ -262,6 +304,8 @@ func (s *Service) RegisterAndPay(ctx context.Context, actor IdentityActor, idOrS
 	if ev.Status == "closed" {
 		return Registration{}, ErrEventClosed
 	}
+
+	s.releaseExpiredHolds(ctx, ev.ID)
 
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
@@ -300,51 +344,53 @@ func (s *Service) RegisterAndPay(ctx context.Context, actor IdentityActor, idOrS
 	if slotEventID != ev.ID {
 		return Registration{}, ErrInvalidInput
 	}
-	if slotStatus != "open" {
+	ownHold := existingSlot != nil && *existingSlot == in.TimeSlotID && existingStatus == "pending"
+	switch {
+	case slotStatus == "open":
+		// ok
+	case slotStatus == "held" && ownHold:
+		// renewing own hold
+	default:
 		return Registration{}, ErrSlotTaken
 	}
 
 	if existingSlot != nil && *existingSlot != in.TimeSlotID {
 		_, _ = tx.Exec(ctx, `
-			UPDATE tournament_time_slots SET status = 'open' WHERE id = $1 AND status <> 'booked'
+			UPDATE tournament_time_slots SET status = 'open' WHERE id = $1 AND status = 'held'
 		`, *existingSlot)
 	}
 
-	_, err = tx.Exec(ctx, `UPDATE tournament_time_slots SET status = 'booked' WHERE id = $1`, in.TimeSlotID)
+	_, err = tx.Exec(ctx, `UPDATE tournament_time_slots SET status = 'held' WHERE id = $1`, in.TimeSlotID)
 	if err != nil {
 		return Registration{}, err
 	}
 
 	payload := map[string]any{
-		"method": in.Method, "kind": "tournament_entry", "uf": ev.UF,
+		"method": in.Method, "kind": "tournament_entry", "uf": ev.UF, "phase": "hold",
 		"instagram": instagram, "weight_kg": in.WeightKG, "time_slot_id": in.TimeSlotID.String(),
 	}
-	if in.Last4 != "" {
-		payload["last4"] = in.Last4
-	}
 	raw, _ := json.Marshal(payload)
-	paymentID := fmt.Sprintf("tour-%s-%s-%d", in.Method, actor.ID.String(), time.Now().UnixNano())
 	now := time.Now().UTC()
 	regID := uuid.New()
 	if existingID != uuid.Nil {
 		regID = existingID
 		_, err = tx.Exec(ctx, `
 			UPDATE tournament_registrations
-			SET fee_cents = $2, method = $3, payment_status = 'paid',
-			    provider_payment_id = $4, raw_payload = $5::jsonb, paid_at = $6,
-			    full_name = $7, cpf = $8, phone = $9, email = $10, instagram = $11,
-			    weight_kg = $12, time_slot_id = $13
+			SET fee_cents = $2, method = $3, payment_status = 'pending',
+			    provider_payment_id = NULL, raw_payload = $4::jsonb, paid_at = NULL,
+			    full_name = $5, cpf = $6, phone = $7, email = $8, instagram = $9,
+			    weight_kg = $10, time_slot_id = $11, created_at = $12
 			WHERE id = $1
-		`, regID, ev.FeeCents, in.Method, paymentID, raw, now,
-			fullName, cpf, phone, email, instagram, in.WeightKG, in.TimeSlotID)
+		`, regID, ev.FeeCents, in.Method, raw,
+			fullName, cpf, phone, email, instagram, in.WeightKG, in.TimeSlotID, now)
 	} else {
 		_, err = tx.Exec(ctx, `
 			INSERT INTO tournament_registrations (
-				id, event_id, user_id, fee_cents, currency, method, payment_status, provider_payment_id, raw_payload, paid_at,
-				full_name, cpf, phone, email, instagram, weight_kg, time_slot_id
-			) VALUES ($1,$2,$3,$4,'BRL',$5,'paid',$6,$7::jsonb,$8,$9,$10,$11,$12,$13,$14,$15)
-		`, regID, ev.ID, actor.ID, ev.FeeCents, in.Method, paymentID, raw, now,
-			fullName, cpf, phone, email, instagram, in.WeightKG, in.TimeSlotID)
+				id, event_id, user_id, fee_cents, currency, method, payment_status, raw_payload,
+				full_name, cpf, phone, email, instagram, weight_kg, time_slot_id, created_at
+			) VALUES ($1,$2,$3,$4,'BRL',$5,'pending',$6::jsonb,$7,$8,$9,$10,$11,$12,$13,$14)
+		`, regID, ev.ID, actor.ID, ev.FeeCents, in.Method, raw,
+			fullName, cpf, phone, email, instagram, in.WeightKG, in.TimeSlotID, now)
 	}
 	if err != nil {
 		if strings.Contains(err.Error(), "tournament_registrations_time_slot_uidx") {
@@ -355,7 +401,7 @@ func (s *Service) RegisterAndPay(ctx context.Context, actor IdentityActor, idOrS
 
 	_, _ = tx.Exec(ctx, `
 		INSERT INTO audit_logs (id, actor_user_id, action, entity_type, entity_id, payload)
-		VALUES ($1,$2,'tournament_register_pay','tournament_event',$3,
+		VALUES ($1,$2,'tournament_register_hold','tournament_event',$3,
 		        jsonb_build_object('method',$4::text,'amount_cents',$5::int,'uf',$6::text,'user_id',$7::text,'time_slot_id',$8::text))
 	`, uuid.New(), actor.ID, ev.ID.String(), in.Method, ev.FeeCents, ev.UF, actor.ID.String(), in.TimeSlotID.String())
 
@@ -363,6 +409,137 @@ func (s *Service) RegisterAndPay(ctx context.Context, actor IdentityActor, idOrS
 		return Registration{}, err
 	}
 	return s.getRegistration(ctx, regID)
+}
+
+// ConfirmPay marks a pending hold as paid and books the slot. Inscription is only confirmed here.
+func (s *Service) ConfirmPay(ctx context.Context, actor IdentityActor, registrationID uuid.UUID, method, last4 string) (Registration, error) {
+	method = strings.ToLower(strings.TrimSpace(method))
+	if method != "pix" && method != "card" {
+		return Registration{}, ErrInvalidInput
+	}
+
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return Registration{}, err
+	}
+	defer tx.Rollback(ctx)
+
+	var reg Registration
+	var weight *float64
+	var slotID *uuid.UUID
+	var eventID uuid.UUID
+	err = tx.QueryRow(ctx, `
+		SELECT r.id, r.event_id, r.user_id, r.fee_cents, r.currency, r.method, r.payment_status,
+		       r.provider_payment_id, r.created_at, r.paid_at,
+		       COALESCE(r.full_name,''), COALESCE(r.cpf,''), COALESCE(r.phone,''), COALESCE(r.email,''),
+		       COALESCE(r.instagram,''), r.weight_kg, r.time_slot_id
+		FROM tournament_registrations r
+		WHERE r.id = $1
+		FOR UPDATE
+	`, registrationID).Scan(
+		&reg.ID, &eventID, &reg.UserID, &reg.FeeCents, &reg.Currency, &reg.Method, &reg.PaymentStatus,
+		&reg.ProviderPaymentID, &reg.CreatedAt, &reg.PaidAt,
+		&reg.FullName, &reg.CPF, &reg.Phone, &reg.Email, &reg.Instagram, &weight, &slotID,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Registration{}, ErrNotFound
+	}
+	if err != nil {
+		return Registration{}, err
+	}
+	reg.EventID = eventID
+	reg.WeightKG = weight
+	reg.TimeSlotID = slotID
+
+	if reg.UserID != actor.ID {
+		return Registration{}, ErrUnauthorized
+	}
+	if reg.PaymentStatus == "paid" {
+		return Registration{}, ErrAlreadyPaid
+	}
+	if reg.PaymentStatus != "pending" {
+		return Registration{}, ErrInvalidInput
+	}
+	if slotID == nil {
+		return Registration{}, ErrInvalidInput
+	}
+	if time.Since(reg.CreatedAt) > holdTTL {
+		_, _ = tx.Exec(ctx, `
+			UPDATE tournament_registrations
+			SET payment_status = 'failed',
+			    raw_payload = COALESCE(raw_payload, '{}'::jsonb) || jsonb_build_object('hold_expired', true)
+			WHERE id = $1
+		`, reg.ID)
+		_, _ = tx.Exec(ctx, `
+			UPDATE tournament_time_slots SET status = 'open' WHERE id = $1 AND status = 'held'
+		`, *slotID)
+		_ = tx.Commit(ctx)
+		return Registration{}, ErrSlotTaken
+	}
+
+	var slotStatus string
+	err = tx.QueryRow(ctx, `
+		SELECT status FROM tournament_time_slots WHERE id = $1 FOR UPDATE
+	`, *slotID).Scan(&slotStatus)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Registration{}, ErrNotFound
+	}
+	if err != nil {
+		return Registration{}, err
+	}
+	if slotStatus != "held" && slotStatus != "open" {
+		return Registration{}, ErrSlotTaken
+	}
+
+	payload := map[string]any{
+		"method": method, "kind": "tournament_entry", "phase": "paid",
+		"time_slot_id": slotID.String(),
+	}
+	if last4 != "" {
+		payload["last4"] = last4
+	}
+	raw, _ := json.Marshal(payload)
+	paymentID := fmt.Sprintf("tour-%s-%s-%d", method, actor.ID.String(), time.Now().UnixNano())
+	now := time.Now().UTC()
+
+	_, err = tx.Exec(ctx, `
+		UPDATE tournament_registrations
+		SET method = $2, payment_status = 'paid', provider_payment_id = $3,
+		    raw_payload = $4::jsonb, paid_at = $5
+		WHERE id = $1 AND payment_status = 'pending'
+	`, reg.ID, method, paymentID, raw, now)
+	if err != nil {
+		return Registration{}, err
+	}
+
+	_, err = tx.Exec(ctx, `
+		UPDATE tournament_time_slots SET status = 'booked' WHERE id = $1
+	`, *slotID)
+	if err != nil {
+		return Registration{}, err
+	}
+
+	var uf string
+	_ = tx.QueryRow(ctx, `SELECT uf FROM tournament_events WHERE id = $1`, eventID).Scan(&uf)
+
+	_, _ = tx.Exec(ctx, `
+		INSERT INTO audit_logs (id, actor_user_id, action, entity_type, entity_id, payload)
+		VALUES ($1,$2,'tournament_register_pay','tournament_event',$3,
+		        jsonb_build_object('method',$4::text,'amount_cents',$5::int,'uf',$6::text,'user_id',$7::text,'time_slot_id',$8::text,'registration_id',$9::text))
+	`, uuid.New(), actor.ID, eventID.String(), method, reg.FeeCents, uf, actor.ID.String(), slotID.String(), reg.ID.String())
+
+	if err := tx.Commit(ctx); err != nil {
+		if strings.Contains(err.Error(), "tournament_registrations_time_slot_uidx") {
+			return Registration{}, ErrSlotTaken
+		}
+		return Registration{}, err
+	}
+	return s.getRegistration(ctx, reg.ID)
+}
+
+// RegisterAndPay only reserves the slot as pending. Call ConfirmPay after payment succeeds.
+func (s *Service) RegisterAndPay(ctx context.Context, actor IdentityActor, idOrSlugOrUF string, in RegistrationInput) (Registration, error) {
+	return s.RegisterHold(ctx, actor, idOrSlugOrUF, in)
 }
 
 func (s *Service) ListMine(ctx context.Context, userID uuid.UUID) ([]Registration, error) {

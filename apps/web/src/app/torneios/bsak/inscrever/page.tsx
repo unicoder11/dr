@@ -5,7 +5,12 @@ import { useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import QRCode from "qrcode";
-import { api, type TournamentEvent, type TournamentTimeSlot } from "@/lib/api";
+import {
+  api,
+  type TournamentEvent,
+  type TournamentRegistration,
+  type TournamentTimeSlot,
+} from "@/lib/api";
 import { pixCopiaECola } from "@/lib/pix";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
@@ -47,6 +52,8 @@ function InscreverInner() {
   const [expiry, setExpiry] = useState("");
   const [cvv, setCvv] = useState("");
   const [done, setDone] = useState(false);
+  const [pendingReg, setPendingReg] = useState<TournamentRegistration | null>(null);
+  const [holdReady, setHoldReady] = useState(false);
 
   const [fullName, setFullName] = useState("");
   const [cpf, setCpf] = useState("");
@@ -200,13 +207,42 @@ function InscreverInner() {
     setStep("agenda");
   }
 
-  function goPagar() {
+  async function goPagar() {
     if (!selectedDateKey || !selectedSlot) {
       setError("Escolha data e horário da prova.");
       return;
     }
+    setBusy(true);
     setError(null);
-    setStep("pagar");
+    setHoldReady(false);
+    try {
+      await ensureAccount();
+      const held = await api.registerTournamentPay(eventKey, {
+        method,
+        full_name: fullName.trim(),
+        cpf,
+        phone,
+        email: email.trim(),
+        instagram,
+        weight_kg: Number(weight.replace(",", ".")),
+        time_slot_id: selectedSlot.id,
+      });
+      if (held.payment_status === "paid") {
+        setPendingReg(held);
+        setDone(true);
+        return;
+      }
+      setPendingReg(held);
+      setHoldReady(true);
+      setStep("pagar");
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Falha ao reservar horário.";
+      setError(mapPayError(msg));
+      if (msg === "slot_taken") setStep("agenda");
+      if (msg.includes("já tem conta")) setStep("dados");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function pickDate(dateKey: string) {
@@ -222,40 +258,41 @@ function InscreverInner() {
     expiry?: string;
     cvv?: string;
   }) {
-    if (!stage || !selectedSlot) return;
+    if (!stage || !selectedSlot || !pendingReg) {
+      setError("Reserve o horário antes de pagar.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      await ensureAccount();
-      await api.registerTournamentPay(eventKey, {
-        ...payload,
-        full_name: fullName.trim(),
-        cpf,
-        phone,
-        email: email.trim(),
-        instagram,
-        weight_kg: Number(weight.replace(",", ".")),
-        time_slot_id: selectedSlot.id,
-      });
+      const confirmed = await api.confirmTournamentPay(pendingReg.id, payload);
+      if (confirmed.payment_status !== "paid") {
+        setError("Pagamento ainda não confirmado. Tente de novo após pagar.");
+        setPendingReg(confirmed);
+        return;
+      }
+      setPendingReg(confirmed);
       setDone(true);
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Falha no pagamento.";
-      setError(
-        msg === "slot_taken"
-          ? "Esse horário acabou de ser reservado. Escolha outro."
-          : msg === "weight_too_low"
-            ? "Peso mínimo: 60 kg."
-            : msg === "already_registered"
-              ? "Você já está inscrito nesta etapa."
-              : msg.includes("já tem conta")
-                ? msg
-                : msg,
-      );
-      if (msg === "slot_taken") setStep("agenda");
-      if (msg.includes("já tem conta")) setStep("dados");
+      setError(mapPayError(msg));
+      if (msg === "slot_taken") {
+        setPendingReg(null);
+        setHoldReady(false);
+        setStep("agenda");
+      }
     } finally {
       setBusy(false);
     }
+  }
+
+  function mapPayError(msg: string) {
+    if (msg === "slot_taken") {
+      return "A reserva expirou ou o horário foi ocupado. Escolha outro.";
+    }
+    if (msg === "weight_too_low") return "Peso mínimo: 60 kg.";
+    if (msg === "already_registered") return "Você já está inscrito nesta etapa.";
+    return msg;
   }
 
   if (!stage) {
@@ -275,7 +312,7 @@ function InscreverInner() {
     return <div className="px-6 py-28 text-center text-silver">Carregando inscrição…</div>;
   }
 
-  if (done && selectedSlot && selectedDateKey) {
+  if (done && pendingReg?.payment_status === "paid" && selectedSlot && selectedDateKey) {
     return (
       <GlassShell bg={bsak.banner}>
         <GlassPanel className="mx-auto max-w-lg !rounded-2xl p-7 text-center">
@@ -571,8 +608,14 @@ function InscreverInner() {
                       {String(Number(selectedSlot.label.slice(0, 2)) + 1).padStart(2, "0")}:00
                     </p>
                   </div>
-                  <Button onClick={goPagar} className="mt-4 md:mt-0">
-                    Continuar · pagar {formatBRL(feeCents / 100)}
+                  <Button
+                    onClick={() => void goPagar()}
+                    disabled={busy}
+                    className="mt-4 md:mt-0"
+                  >
+                    {busy
+                      ? "Reservando horário…"
+                      : `Continuar · pagar ${formatBRL(feeCents / 100)}`}
                   </Button>
                 </div>
               ) : (
@@ -597,6 +640,16 @@ function InscreverInner() {
 
         {step === "pagar" ? (
           <div className="mt-6 space-y-4">
+            <GlassPanel className="!rounded-2xl border border-amber-400/30 bg-amber-400/10 p-5 md:p-6">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-amber-300">
+                Aguardando pagamento
+              </p>
+              <p className="mt-2 text-sm text-silver">
+                Horário reservado por 20 minutos. A inscrição só é confirmada depois do pagamento.
+                {holdReady && pendingReg ? " Finalize abaixo para entrar no grid." : null}
+              </p>
+            </GlassPanel>
+
             <GlassPanel className="!rounded-2xl p-5 md:p-6">
               <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-lime">
                 Resumo
@@ -634,7 +687,8 @@ function InscreverInner() {
             {method === "pix" ? (
               <GlassPanel className="!rounded-2xl p-5 md:p-6">
                 <p className="text-sm text-silver">
-                  Escaneie o QR ou copie o Pix. Depois confirme o pagamento para travar o horário.
+                  Escaneie o QR ou copie o Pix. Só depois de pagar clique em confirmar — sem
+                  pagamento a inscrição não entra no grid.
                 </p>
                 {qr ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -655,8 +709,11 @@ function InscreverInner() {
                   >
                     {copied ? "Copiado" : "Copiar Pix"}
                   </Button>
-                  <Button disabled={busy} onClick={() => void pay({ method: "pix" })}>
-                    {busy ? "Confirmando…" : "Já paguei · confirmar"}
+                  <Button
+                    disabled={busy || !pendingReg}
+                    onClick={() => void pay({ method: "pix" })}
+                  >
+                    {busy ? "Confirmando pagamento…" : "Já paguei · confirmar inscrição"}
                   </Button>
                 </div>
               </GlassPanel>
@@ -706,8 +763,10 @@ function InscreverInner() {
                       />
                     </Field>
                   </div>
-                  <Button type="submit" disabled={busy} className="w-full">
-                    {busy ? "Processando…" : `Pagar ${formatBRL(feeCents / 100)} e travar horário`}
+                  <Button type="submit" disabled={busy || !pendingReg} className="w-full">
+                    {busy
+                      ? "Confirmando pagamento…"
+                      : `Pagar ${formatBRL(feeCents / 100)} e confirmar inscrição`}
                   </Button>
                 </form>
               </GlassPanel>

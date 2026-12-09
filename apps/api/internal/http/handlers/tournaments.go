@@ -79,6 +79,58 @@ func (h TournamentsHandler) RegisterAndPay(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	method := strings.ToLower(strings.TrimSpace(body.Method))
+	if method != "pix" && method != "card" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_input"})
+		return
+	}
+	slotID, err := uuid.Parse(strings.TrimSpace(body.TimeSlotID))
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_time_slot"})
+		return
+	}
+	// Only holds the slot as pending — inscription is not confirmed until ConfirmPay.
+	reg, err := h.Svc.RegisterHold(r.Context(), actor, r.PathValue("idOrSlug"), tournaments.RegistrationInput{
+		Method:     method,
+		FullName:   body.FullName,
+		CPF:        body.CPF,
+		Phone:      body.Phone,
+		Email:      body.Email,
+		Instagram:  body.Instagram,
+		WeightKG:   body.WeightKG,
+		TimeSlotID: slotID,
+	})
+	if err != nil {
+		mapTournamentErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, reg)
+}
+
+type tournamentConfirmBody struct {
+	Method string `json:"method"`
+	Holder string `json:"holder"`
+	Number string `json:"number"`
+	Expiry string `json:"expiry"`
+	CVV    string `json:"cvv"`
+}
+
+func (h TournamentsHandler) ConfirmPay(w http.ResponseWriter, r *http.Request) {
+	actor, ok := h.actor(r)
+	if !ok {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
+	regID, err := uuid.Parse(strings.TrimSpace(r.PathValue("id")))
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_id"})
+		return
+	}
+	var body tournamentConfirmBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_json"})
+		return
+	}
+	method := strings.ToLower(strings.TrimSpace(body.Method))
 	last4 := ""
 	if method == "card" {
 		digits := onlyDigits(body.Number)
@@ -89,23 +141,11 @@ func (h TournamentsHandler) RegisterAndPay(w http.ResponseWriter, r *http.Reques
 		if len(digits) >= 4 {
 			last4 = digits[len(digits)-4:]
 		}
-	}
-	slotID, err := uuid.Parse(strings.TrimSpace(body.TimeSlotID))
-	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_time_slot"})
+	} else if method != "pix" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_input"})
 		return
 	}
-	reg, err := h.Svc.RegisterAndPay(r.Context(), actor, r.PathValue("idOrSlug"), tournaments.RegistrationInput{
-		Method:     method,
-		Last4:      last4,
-		FullName:   body.FullName,
-		CPF:        body.CPF,
-		Phone:      body.Phone,
-		Email:      body.Email,
-		Instagram:  body.Instagram,
-		WeightKG:   body.WeightKG,
-		TimeSlotID: slotID,
-	})
+	reg, err := h.Svc.ConfirmPay(r.Context(), actor, regID, method, last4)
 	if err != nil {
 		mapTournamentErr(w, err)
 		return
