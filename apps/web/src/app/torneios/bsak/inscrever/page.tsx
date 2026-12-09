@@ -2,8 +2,12 @@
 
 import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { DayPicker } from "react-day-picker";
+import { format, parseISO } from "date-fns";
+import { ptBR } from "date-fns/locale";
 import QRCode from "qrcode";
-import { api } from "@/lib/api";
+import "react-day-picker/style.css";
+import { api, type TournamentEvent, type TournamentTimeSlot } from "@/lib/api";
 import { pixCopiaECola } from "@/lib/pix";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
@@ -16,6 +20,8 @@ import {
   formatBRL,
   getBsakStageByUf,
 } from "@/lib/bsak";
+
+type Step = "dados" | "agenda" | "pagar";
 
 export default function BsakInscreverPage() {
   return (
@@ -32,6 +38,8 @@ function InscreverInner() {
   const stage = getBsakStageByUf(uf);
   const { user, loading: authLoading } = useAuth();
 
+  const [step, setStep] = useState<Step>("dados");
+  const [event, setEvent] = useState<TournamentEvent | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [method, setMethod] = useState<"pix" | "card">("pix");
   const [busy, setBusy] = useState(false);
@@ -43,59 +51,144 @@ function InscreverInner() {
   const [cvv, setCvv] = useState("");
   const [done, setDone] = useState(false);
 
+  const [fullName, setFullName] = useState("");
+  const [cpf, setCpf] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [instagram, setInstagram] = useState("");
+  const [weight, setWeight] = useState("");
+
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>();
+  const [slots, setSlots] = useState<TournamentTimeSlot[]>([]);
+  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [selectedSlot, setSelectedSlot] = useState<TournamentTimeSlot | null>(null);
+
   const nextPath = `/torneios/bsak/inscrever?uf=${uf}`;
+  const eventKey = bsakEventSlug(uf || "xx");
 
   useEffect(() => {
     if (authLoading) return;
     if (!stage) return;
     if (!user) {
       router.replace(`/entrar?next=${encodeURIComponent(nextPath)}`);
+      return;
     }
-  }, [authLoading, user, stage, router, nextPath]);
+    setFullName((v) => v || user.display_name || "");
+    setEmail((v) => v || user.email || "");
+    api
+      .tournamentEvent(eventKey)
+      .then(setEvent)
+      .catch((e) => setError(e instanceof Error ? e.message : "erro"));
+  }, [authLoading, user, stage, router, nextPath, eventKey]);
 
-  const feeCents = bsak.entryFeeCents;
+  const sessionDates = useMemo(() => {
+    const fromApi = event?.session_dates || [];
+    return new Set(fromApi.map((d) => d.slice(0, 10)));
+  }, [event]);
+
+  const sessionDateObjs = useMemo(
+    () => [...sessionDates].sort().map((d) => parseISO(d)),
+    [sessionDates],
+  );
+
+  const defaultMonth = sessionDateObjs[0] || new Date(2026, 1, 1);
+
+  useEffect(() => {
+    if (!selectedDate || !stage) {
+      setSlots([]);
+      return;
+    }
+    const date = format(selectedDate, "yyyy-MM-dd");
+    setSlotsLoading(true);
+    setSelectedSlot(null);
+    api
+      .tournamentAvailability(eventKey, date)
+      .then(setSlots)
+      .catch((e) => {
+        setSlots([]);
+        setError(e instanceof Error ? e.message : "erro ao carregar horários");
+      })
+      .finally(() => setSlotsLoading(false));
+  }, [selectedDate, eventKey, stage]);
+
+  const feeCents = event?.fee_cents ?? bsak.entryFeeCents;
   const pix = useMemo(
     () => (stage && user ? pixCopiaECola(feeCents, `bsak-${stage.uf}-${user.id}`) : ""),
     [stage, feeCents, user],
   );
 
   useEffect(() => {
-    if (!pix) return;
+    if (!pix || step !== "pagar") return;
     QRCode.toDataURL(pix, { margin: 1, width: 220, color: { dark: "#111111", light: "#ffffff" } })
       .then(setQr)
       .catch(() => setQr(""));
-  }, [pix]);
+  }, [pix, step]);
 
-  async function confirmPix() {
-    if (!stage) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await api.registerTournamentPay(bsakEventSlug(stage.uf), { method: "pix" });
-      setDone(true);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Não foi possível confirmar o Pix.");
-    } finally {
-      setBusy(false);
-    }
+  function validateDados() {
+    if (!fullName.trim()) return "Informe o nome completo.";
+    const cpfDigits = cpf.replace(/\D/g, "");
+    if (cpfDigits.length !== 11) return "CPF inválido.";
+    if (phone.replace(/\D/g, "").length < 10) return "Telefone inválido.";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return "E-mail inválido.";
+    if (!instagram.trim()) return "Informe o Instagram.";
+    const w = Number(weight.replace(",", "."));
+    if (!Number.isFinite(w) || w < 60) return "Peso mínimo: 60 kg.";
+    return null;
   }
 
-  async function confirmCard(e: FormEvent) {
-    e.preventDefault();
-    if (!stage) return;
+  function goAgenda() {
+    const err = validateDados();
+    if (err) {
+      setError(err);
+      return;
+    }
+    setError(null);
+    setStep("agenda");
+  }
+
+  function goPagar() {
+    if (!selectedDate || !selectedSlot) {
+      setError("Escolha data e horário da prova.");
+      return;
+    }
+    setError(null);
+    setStep("pagar");
+  }
+
+  async function pay(payload: {
+    method: "pix" | "card";
+    holder?: string;
+    number?: string;
+    expiry?: string;
+    cvv?: string;
+  }) {
+    if (!stage || !selectedSlot) return;
     setBusy(true);
     setError(null);
     try {
-      await api.registerTournamentPay(bsakEventSlug(stage.uf), {
-        method: "card",
-        holder,
-        number,
-        expiry,
-        cvv,
+      await api.registerTournamentPay(eventKey, {
+        ...payload,
+        full_name: fullName.trim(),
+        cpf,
+        phone,
+        email: email.trim(),
+        instagram,
+        weight_kg: Number(weight.replace(",", ".")),
+        time_slot_id: selectedSlot.id,
       });
       setDone(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Não foi possível pagar com cartão.");
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Falha no pagamento.";
+      setError(
+        msg === "slot_taken"
+          ? "Esse horário acabou de ser reservado. Escolha outro."
+          : msg === "weight_too_low"
+            ? "Peso mínimo: 60 kg."
+            : msg === "already_registered"
+              ? "Você já está inscrito nesta etapa."
+              : msg,
+      );
+      if (msg === "slot_taken") setStep("agenda");
     } finally {
       setBusy(false);
     }
@@ -106,7 +199,6 @@ function InscreverInner() {
       <GlassShell bg={bsak.banner}>
         <GlassPanel className="mx-auto max-w-lg !rounded-2xl p-7">
           <h1 className="font-display text-4xl text-white">Etapa não encontrada</h1>
-          <p className="mt-3 text-silver">Escolha um estado válido na agenda BSAK.</p>
           <Button href="/torneios/bsak#agenda" className="mt-6">
             Ver etapas
           </Button>
@@ -119,7 +211,7 @@ function InscreverInner() {
     return <div className="px-6 py-28 text-center text-silver">Carregando inscrição…</div>;
   }
 
-  if (done) {
+  if (done && selectedSlot && selectedDate) {
     return (
       <GlassShell bg={bsak.banner}>
         <GlassPanel className="mx-auto max-w-lg !rounded-2xl p-7 text-center">
@@ -128,9 +220,14 @@ function InscreverInner() {
           </p>
           <h1 className="mt-2 font-display text-4xl text-white">Você está no grid</h1>
           <p className="mt-3 text-silver">
-            {stage.stage} ({stage.uf}) · {stage.dates}
+            {stage.stage} ({stage.uf})
           </p>
-          <p className="mt-2 font-display text-3xl text-lime">{formatBRL(bsak.entryFeeReais)}</p>
+          <p className="mt-4 font-display text-2xl text-lime">
+            {format(selectedDate, "dd MMM yyyy", { locale: ptBR })} · {selectedSlot.label}
+          </p>
+          <p className="mt-2 text-sm text-silver">
+            {fullName} · @{instagram.replace(/^@/, "")} · {Number(weight.replace(",", "."))} kg
+          </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Button href="/app">Minha inscrição</Button>
             <Button href={bsakStageHref(stage.uf)} variant="ghost">
@@ -144,133 +241,365 @@ function InscreverInner() {
 
   return (
     <GlassShell bg={bsak.banner}>
-      <div className="mx-auto max-w-3xl pb-10">
+      <div className="mx-auto max-w-3xl pb-16">
         <p className="text-[11px] font-semibold uppercase tracking-[0.35em] text-lime">
-          Inscrição BSAK
+          Inscrição BSAK · {stage.uf}
         </p>
-        <h1 className="mt-2 font-display text-4xl text-white md:text-5xl">
-          Pagar inscrição
-        </h1>
-        <p className="mt-3 max-w-xl text-sm text-silver md:text-base">
-          Confirme o pagamento da taxa da etapa estadual para garantir sua inscrição.
+        <h1 className="mt-2 font-display text-4xl text-white md:text-5xl">{stage.stage}</h1>
+        <p className="mt-2 text-sm text-silver">
+          Taxa {formatBRL(feeCents / 100)} · reserve seu horário das 09h às 20h
         </p>
 
-        <GlassPanel className="mt-8 !rounded-2xl p-5 md:p-6">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-lime">
-            {stage.uf}
-          </p>
-          <p className="mt-1 font-display text-3xl text-white">{stage.stage}</p>
-          <p className="mt-2 text-sm text-silver">{stage.dates}</p>
-          <p className="mt-4 font-display text-4xl text-lime">{formatBRL(bsak.entryFeeReais)}</p>
-          <p className="mt-1 text-xs text-silver">Taxa de inscrição desta etapa</p>
-        </GlassPanel>
-
-        <div className="mt-6 flex gap-2">
-          {(["pix", "card"] as const).map((item) => (
-            <button
-              key={item}
-              type="button"
-              onClick={() => {
-                setMethod(item);
-                setError(null);
-              }}
-              className={`rounded-full px-4 py-2 text-sm transition ${
-                method === item
-                  ? "bg-lime/20 font-semibold text-lime"
-                  : "border border-white/15 text-silver hover:text-white"
+        <ol className="mt-6 flex flex-wrap gap-2">
+          {(
+            [
+              ["dados", "1 · Dados"],
+              ["agenda", "2 · Agenda"],
+              ["pagar", "3 · Pagamento"],
+            ] as const
+          ).map(([key, label]) => (
+            <li
+              key={key}
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold uppercase tracking-wide ${
+                step === key
+                  ? "bg-lime text-racing"
+                  : "border border-white/15 text-silver"
               }`}
             >
-              {item === "pix" ? "Pix" : "Cartão"}
-            </button>
+              {label}
+            </li>
           ))}
-        </div>
+        </ol>
 
-        {method === "pix" ? (
-          <GlassPanel className="mt-6 !rounded-2xl p-5 md:p-6">
-            <p className="text-sm text-silver">
-              Escaneie o QR ou copie o código Pix. Depois confirme o pagamento.
+        {step === "dados" ? (
+          <GlassPanel className="mt-6 !rounded-2xl p-5 md:p-7">
+            <h2 className="font-display text-3xl text-white">Dados do piloto</h2>
+            <p className="mt-2 text-sm text-silver">
+              Preencha com atenção — usamos esses dados no check-in da prova.
             </p>
-            {qr ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={qr} alt="QR Code Pix" className="mx-auto mt-5 rounded-xl bg-white p-3" />
-            ) : null}
-            <div className="mt-4 break-all rounded-xl border border-white/10 bg-black/30 p-3 font-mono text-xs text-silver">
-              {pix}
-            </div>
-            <div className="mt-4 flex flex-wrap gap-3">
-              <Button
-                variant="ghost"
-                disabled={!pix}
-                onClick={async () => {
-                  await navigator.clipboard.writeText(pix);
-                  setCopied(true);
-                  window.setTimeout(() => setCopied(false), 1500);
-                }}
-              >
-                {copied ? "Copiado" : "Copiar Pix"}
-              </Button>
-              <Button disabled={busy} onClick={() => void confirmPix()}>
-                {busy ? "Confirmando…" : "Já paguei · confirmar"}
-              </Button>
-            </div>
-          </GlassPanel>
-        ) : (
-          <GlassPanel className="mt-6 !rounded-2xl p-5 md:p-6">
-            <form onSubmit={confirmCard} className="space-y-4">
-              <label className="block text-sm text-silver">
-                Nome no cartão
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              <Field label="Nome completo" className="sm:col-span-2">
                 <input
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  className={inputClass}
                   required
-                  value={holder}
-                  onChange={(e) => setHolder(e.target.value)}
-                  className="mt-1.5 w-full rounded-2xl border border-white/15 bg-black/35 px-4 py-3 text-white outline-none focus:border-lime"
                 />
-              </label>
-              <label className="block text-sm text-silver">
-                Número
+              </Field>
+              <Field label="CPF">
                 <input
-                  required
+                  value={cpf}
+                  onChange={(e) => setCpf(maskCPF(e.target.value))}
                   inputMode="numeric"
-                  value={number}
-                  onChange={(e) => setNumber(e.target.value)}
-                  placeholder="4111 1111 1111 1111"
-                  className="mt-1.5 w-full rounded-2xl border border-white/15 bg-black/35 px-4 py-3 text-white outline-none focus:border-lime"
+                  placeholder="000.000.000-00"
+                  className={inputClass}
+                  required
                 />
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block text-sm text-silver">
-                  Validade
-                  <input
-                    required
-                    value={expiry}
-                    onChange={(e) => setExpiry(e.target.value)}
-                    placeholder="MM/AA"
-                    className="mt-1.5 w-full rounded-2xl border border-white/15 bg-black/35 px-4 py-3 text-white outline-none focus:border-lime"
-                  />
-                </label>
-                <label className="block text-sm text-silver">
-                  CVV
-                  <input
-                    required
-                    value={cvv}
-                    onChange={(e) => setCvv(e.target.value)}
-                    className="mt-1.5 w-full rounded-2xl border border-white/15 bg-black/35 px-4 py-3 text-white outline-none focus:border-lime"
-                  />
-                </label>
-              </div>
-              <Button type="submit" disabled={busy} className="w-full">
-                {busy ? "Processando…" : `Pagar ${formatBRL(bsak.entryFeeReais)} e inscrever`}
+              </Field>
+              <Field label="Telefone / WhatsApp">
+                <input
+                  value={phone}
+                  onChange={(e) => setPhone(maskPhone(e.target.value))}
+                  inputMode="tel"
+                  placeholder="(11) 99999-9999"
+                  className={inputClass}
+                  required
+                />
+              </Field>
+              <Field label="E-mail">
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className={inputClass}
+                  required
+                />
+              </Field>
+              <Field label="Instagram">
+                <input
+                  value={instagram}
+                  onChange={(e) => setInstagram(e.target.value)}
+                  placeholder="@seuusuario"
+                  className={inputClass}
+                  required
+                />
+              </Field>
+              <Field label="Peso (kg)" hint="Mínimo 60 kg">
+                <input
+                  value={weight}
+                  onChange={(e) => setWeight(e.target.value.replace(/[^\d.,]/g, ""))}
+                  inputMode="decimal"
+                  placeholder="60"
+                  className={inputClass}
+                  required
+                />
+              </Field>
+            </div>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Button onClick={goAgenda}>Continuar · escolher horário</Button>
+              <Button href={bsakStageHref(stage.uf)} variant="ghost">
+                Voltar
               </Button>
-            </form>
+            </div>
           </GlassPanel>
-        )}
+        ) : null}
+
+        {step === "agenda" ? (
+          <div className="mt-6 grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
+            <GlassPanel className="!rounded-2xl p-5 md:p-6">
+              <h2 className="font-display text-3xl text-white">Escolha o dia</h2>
+              <p className="mt-2 text-sm text-silver">
+                Só aparecem os dias oficiais da etapa {stage.stage}.
+              </p>
+              <div className="bsak-daypicker mt-5 flex justify-center">
+                <DayPicker
+                  mode="single"
+                  locale={ptBR}
+                  defaultMonth={defaultMonth}
+                  selected={selectedDate}
+                  onSelect={(d) => setSelectedDate(d)}
+                  disabled={(date) => !sessionDates.has(format(date, "yyyy-MM-dd"))}
+                  modifiers={{
+                    available: sessionDateObjs,
+                  }}
+                  classNames={{
+                    root: "rdp-root text-white",
+                    month_caption: "font-display text-xl text-white",
+                    weekday: "text-silver text-xs uppercase",
+                    day_button:
+                      "rounded-xl hover:bg-lime/20 aria-selected:bg-lime aria-selected:text-racing",
+                    selected: "bg-lime text-racing font-semibold",
+                    disabled: "opacity-25",
+                    today: "border border-lime/40",
+                  }}
+                />
+              </div>
+            </GlassPanel>
+
+            <GlassPanel className="!rounded-2xl p-5 md:p-6">
+              <h2 className="font-display text-3xl text-white">Horário</h2>
+              <p className="mt-2 text-sm text-silver">
+                Kartódromo: 09h–20h · 1h por piloto. Horários ocupados não aparecem.
+              </p>
+              {!selectedDate ? (
+                <p className="mt-8 text-sm text-silver">Selecione um dia no calendário.</p>
+              ) : slotsLoading ? (
+                <p className="mt-8 text-sm text-silver">Carregando horários…</p>
+              ) : slots.length === 0 ? (
+                <p className="mt-8 text-sm text-silver">
+                  Sem horários livres neste dia. Escolha outra data.
+                </p>
+              ) : (
+                <div className="mt-6 grid grid-cols-3 gap-2 sm:grid-cols-4">
+                  {slots.map((slot) => {
+                    const active = selectedSlot?.id === slot.id;
+                    return (
+                      <button
+                        key={slot.id}
+                        type="button"
+                        onClick={() => setSelectedSlot(slot)}
+                        className={`rounded-2xl border px-3 py-3 text-sm font-semibold transition ${
+                          active
+                            ? "border-lime bg-lime text-racing"
+                            : "border-white/15 bg-black/30 text-white hover:border-lime/50"
+                        }`}
+                      >
+                        {slot.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {selectedDate && selectedSlot ? (
+                <div className="mt-6 rounded-2xl border border-lime/30 bg-lime/10 p-4">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-lime">
+                    Sua reserva
+                  </p>
+                  <p className="mt-1 font-display text-2xl text-white">
+                    {format(selectedDate, "EEEE, dd MMM", { locale: ptBR })}
+                  </p>
+                  <p className="text-lime">{selectedSlot.label} –{" "}
+                    {String(Number(selectedSlot.label.slice(0, 2)) + 1).padStart(2, "0")}:00
+                  </p>
+                </div>
+              ) : null}
+
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Button onClick={goPagar} disabled={!selectedSlot}>
+                  Continuar · pagar {formatBRL(feeCents / 100)}
+                </Button>
+                <Button variant="ghost" onClick={() => setStep("dados")}>
+                  Voltar
+                </Button>
+              </div>
+            </GlassPanel>
+          </div>
+        ) : null}
+
+        {step === "pagar" ? (
+          <div className="mt-6 space-y-4">
+            <GlassPanel className="!rounded-2xl p-5 md:p-6">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-lime">
+                Resumo
+              </p>
+              <p className="mt-2 font-display text-3xl text-white">{fullName}</p>
+              <p className="mt-1 text-sm text-silver">
+                {stage.stage} · {selectedDate && format(selectedDate, "dd/MM/yyyy")} ·{" "}
+                {selectedSlot?.label} · {weight} kg · @{instagram.replace(/^@/, "")}
+              </p>
+              <p className="mt-4 font-display text-4xl text-lime">{formatBRL(feeCents / 100)}</p>
+            </GlassPanel>
+
+            <div className="flex gap-2">
+              {(["pix", "card"] as const).map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => {
+                    setMethod(item);
+                    setError(null);
+                  }}
+                  className={`rounded-full px-4 py-2 text-sm transition ${
+                    method === item
+                      ? "bg-lime/20 font-semibold text-lime"
+                      : "border border-white/15 text-silver hover:text-white"
+                  }`}
+                >
+                  {item === "pix" ? "Pix" : "Cartão"}
+                </button>
+              ))}
+            </div>
+
+            {method === "pix" ? (
+              <GlassPanel className="!rounded-2xl p-5 md:p-6">
+                <p className="text-sm text-silver">
+                  Escaneie o QR ou copie o Pix. Depois confirme o pagamento para travar o horário.
+                </p>
+                {qr ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={qr} alt="QR Code Pix" className="mx-auto mt-5 rounded-xl bg-white p-3" />
+                ) : null}
+                <div className="mt-4 break-all rounded-xl border border-white/10 bg-black/30 p-3 font-mono text-xs text-silver">
+                  {pix}
+                </div>
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <Button
+                    variant="ghost"
+                    disabled={!pix}
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(pix);
+                      setCopied(true);
+                      window.setTimeout(() => setCopied(false), 1500);
+                    }}
+                  >
+                    {copied ? "Copiado" : "Copiar Pix"}
+                  </Button>
+                  <Button disabled={busy} onClick={() => void pay({ method: "pix" })}>
+                    {busy ? "Confirmando…" : "Já paguei · confirmar"}
+                  </Button>
+                </div>
+              </GlassPanel>
+            ) : (
+              <GlassPanel className="!rounded-2xl p-5 md:p-6">
+                <form
+                  onSubmit={(e: FormEvent) => {
+                    e.preventDefault();
+                    void pay({ method: "card", holder, number, expiry, cvv });
+                  }}
+                  className="space-y-4"
+                >
+                  <Field label="Nome no cartão">
+                    <input
+                      required
+                      value={holder}
+                      onChange={(e) => setHolder(e.target.value)}
+                      className={inputClass}
+                    />
+                  </Field>
+                  <Field label="Número">
+                    <input
+                      required
+                      inputMode="numeric"
+                      value={number}
+                      onChange={(e) => setNumber(e.target.value)}
+                      placeholder="4111 1111 1111 1111"
+                      className={inputClass}
+                    />
+                  </Field>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="Validade">
+                      <input
+                        required
+                        value={expiry}
+                        onChange={(e) => setExpiry(e.target.value)}
+                        placeholder="MM/AA"
+                        className={inputClass}
+                      />
+                    </Field>
+                    <Field label="CVV">
+                      <input
+                        required
+                        value={cvv}
+                        onChange={(e) => setCvv(e.target.value)}
+                        className={inputClass}
+                      />
+                    </Field>
+                  </div>
+                  <Button type="submit" disabled={busy} className="w-full">
+                    {busy ? "Processando…" : `Pagar ${formatBRL(feeCents / 100)} e travar horário`}
+                  </Button>
+                </form>
+              </GlassPanel>
+            )}
+
+            <Button variant="ghost" onClick={() => setStep("agenda")}>
+              Voltar à agenda
+            </Button>
+          </div>
+        ) : null}
 
         {error ? <p className="mt-4 text-sm text-red-400">{error}</p> : null}
-
-        <Button href={bsakStageHref(stage.uf)} variant="ghost" className="mt-6">
-          Voltar sem pagar
-        </Button>
       </div>
     </GlassShell>
   );
+}
+
+const inputClass =
+  "mt-1.5 w-full rounded-2xl border border-white/15 bg-black/35 px-4 py-3 text-white outline-none focus:border-lime";
+
+function Field({
+  label,
+  hint,
+  className,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className={`block text-sm text-silver ${className || ""}`}>
+      {label}
+      {hint ? <span className="ml-2 text-xs text-silver/70">{hint}</span> : null}
+      {children}
+    </label>
+  );
+}
+
+function maskCPF(v: string) {
+  const d = v.replace(/\D/g, "").slice(0, 11);
+  return d
+    .replace(/(\d{3})(\d)/, "$1.$2")
+    .replace(/(\d{3})(\d)/, "$1.$2")
+    .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+}
+
+function maskPhone(v: string) {
+  const d = v.replace(/\D/g, "").slice(0, 11);
+  if (d.length <= 10) {
+    return d.replace(/(\d{2})(\d)/, "($1) $2").replace(/(\d{4})(\d)/, "$1-$2");
+  }
+  return d.replace(/(\d{2})(\d)/, "($1) $2").replace(/(\d{5})(\d)/, "$1-$2");
 }

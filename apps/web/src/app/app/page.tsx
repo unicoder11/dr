@@ -77,7 +77,21 @@ export default function AppHubPage() {
                   <p className="font-display text-xl text-white">
                     {r.event_uf} · {r.event_stage_name}
                   </p>
-                  <p className="text-xs text-silver">{r.event_dates_label}</p>
+                  <p className="text-xs text-silver">
+                    {r.slot_starts_at
+                      ? new Date(r.slot_starts_at).toLocaleString("pt-BR", {
+                          timeZone: "America/Sao_Paulo",
+                          weekday: "short",
+                          day: "2-digit",
+                          month: "short",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })
+                      : r.event_dates_label}
+                  </p>
+                  {r.instagram ? (
+                    <p className="text-xs text-silver">@{r.instagram.replace(/^@/, "")}</p>
+                  ) : null}
                 </div>
                 <div className="text-right">
                   <p className="text-sm font-semibold text-lime">pago</p>

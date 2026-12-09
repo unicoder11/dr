@@ -4,6 +4,29 @@
 @tailwind components;
 @tailwind utilities;
 
+/* BSAK day picker — dark motorsport */
+.bsak-daypicker .rdp-root {
+  --rdp-accent-color: #c7f000;
+  --rdp-accent-background-color: rgba(199, 240, 0, 0.18);
+  --rdp-day-height: 2.5rem;
+  --rdp-day-width: 2.5rem;
+  color: #fff;
+}
+.bsak-daypicker .rdp-day_button {
+  border-radius: 0.75rem;
+}
+.bsak-daypicker .rdp-selected .rdp-day_button {
+  background: #c7f000;
+  color: #0b0c0e;
+  font-weight: 700;
+}
+.bsak-daypicker .rdp-today:not(.rdp-selected) .rdp-day_button {
+  border: 1px solid rgba(199, 240, 0, 0.45);
+}
+.bsak-daypicker .rdp-disabled {
+  opacity: 0.22;
+}
+
 :root {
   --background: var(--color-racing-black);
   --foreground: var(--color-white);

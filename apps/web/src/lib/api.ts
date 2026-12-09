@@ -430,9 +430,26 @@ export const api = {
     ),
   tournamentEvent: (idOrSlug: string) =>
     request<TournamentEvent>(`/api/v1/tournaments/events/${encodeURIComponent(idOrSlug)}`),
+  tournamentAvailability: (idOrSlug: string, date: string) =>
+    request<TournamentTimeSlot[]>(
+      `/api/v1/tournaments/events/${encodeURIComponent(idOrSlug)}/availability?date=${encodeURIComponent(date)}`,
+    ),
   registerTournamentPay: (
     idOrSlug: string,
-    body: { method: "pix" | "card"; holder?: string; number?: string; expiry?: string; cvv?: string },
+    body: {
+      method: "pix" | "card";
+      holder?: string;
+      number?: string;
+      expiry?: string;
+      cvv?: string;
+      full_name: string;
+      cpf: string;
+      phone: string;
+      email: string;
+      instagram: string;
+      weight_kg: number;
+      time_slot_id: string;
+    },
   ) =>
     request<TournamentRegistration>(
       `/api/v1/tournaments/events/${encodeURIComponent(idOrSlug)}/register-pay`,
@@ -771,6 +788,16 @@ export type TournamentEvent = {
   status: string;
   sort_order: number;
   paid_count: number;
+  session_dates?: string[];
+};
+
+export type TournamentTimeSlot = {
+  id: string;
+  event_id: string;
+  starts_at: string;
+  ends_at: string;
+  status: string;
+  label: string;
 };
 
 export type TournamentRegistration = {
@@ -784,6 +811,15 @@ export type TournamentRegistration = {
   provider_payment_id?: string;
   created_at: string;
   paid_at?: string;
+  full_name?: string;
+  cpf?: string;
+  phone?: string;
+  email?: string;
+  instagram?: string;
+  weight_kg?: number;
+  time_slot_id?: string;
+  slot_starts_at?: string;
+  slot_ends_at?: string;
   event_slug?: string;
   event_uf?: string;
   event_stage_name?: string;

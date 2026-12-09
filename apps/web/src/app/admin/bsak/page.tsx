@@ -36,7 +36,7 @@ function BsakAdmin() {
   return (
     <AdminShell
       title="BSAK"
-      subtitle="Inscrições por etapa estadual · taxa R$ 250"
+      subtitle="Inscrições por etapa estadual · taxa R$ 350"
     >
       {error ? <p className="mb-4 text-red-400">{error}</p> : null}
 
@@ -64,22 +64,23 @@ function BsakAdmin() {
               <tr>
                 <th className="px-4 py-3 font-medium">Quando</th>
                 <th className="px-4 py-3 font-medium">Piloto</th>
+                <th className="px-4 py-3 font-medium">Contato</th>
+                <th className="px-4 py-3 font-medium">Prova</th>
                 <th className="px-4 py-3 font-medium">Etapa</th>
                 <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 font-medium">Método</th>
                 <th className="px-4 py-3 font-medium">Valor</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-silver">
+                  <td colSpan={7} className="px-4 py-8 text-center text-silver">
                     Carregando…
                   </td>
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-silver">
+                  <td colSpan={7} className="px-4 py-8 text-center text-silver">
                     Nenhuma inscrição ainda.
                   </td>
                 </tr>
@@ -90,10 +91,26 @@ function BsakAdmin() {
                       {new Date(r.created_at).toLocaleString("pt-BR")}
                     </td>
                     <td className="px-4 py-3">
-                      <p className="text-white">{r.user_display_name || r.username}</p>
+                      <p className="text-white">{r.full_name || r.user_display_name || r.username}</p>
                       <p className="text-xs text-silver">
-                        @{r.username} · {r.user_email}
+                        CPF {r.cpf || "—"} · {r.weight_kg != null ? `${r.weight_kg} kg` : "—"}
                       </p>
+                    </td>
+                    <td className="px-4 py-3 text-sm text-silver">
+                      <p>{r.email || r.user_email}</p>
+                      <p>@{String(r.instagram || "").replace(/^@/, "") || "—"}</p>
+                      <p>{r.phone || "—"}</p>
+                    </td>
+                    <td className="px-4 py-3 text-white">
+                      {r.slot_starts_at
+                        ? new Date(r.slot_starts_at).toLocaleString("pt-BR", {
+                            timeZone: "America/Sao_Paulo",
+                            day: "2-digit",
+                            month: "2-digit",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })
+                        : "—"}
                     </td>
                     <td className="px-4 py-3 text-white">
                       {r.event_uf} · {r.event_stage_name}
@@ -107,7 +124,6 @@ function BsakAdmin() {
                         {r.payment_status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-silver">{r.method}</td>
                     <td className="px-4 py-3 text-white">
                       {(r.fee_cents / 100).toLocaleString("pt-BR", {
                         style: "currency",

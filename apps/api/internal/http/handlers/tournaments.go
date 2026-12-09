@@ -8,6 +8,7 @@ import (
 
 	"github.com/desafiosreais/dr/apps/api/internal/http/middleware"
 	"github.com/desafiosreais/dr/apps/api/internal/modules/tournaments"
+	"github.com/google/uuid"
 )
 
 type TournamentsHandler struct {
@@ -41,12 +42,29 @@ func (h TournamentsHandler) GetEvent(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, ev)
 }
 
+func (h TournamentsHandler) Availability(w http.ResponseWriter, r *http.Request) {
+	date := r.URL.Query().Get("date")
+	list, err := h.Svc.ListAvailability(r.Context(), r.PathValue("idOrSlug"), date)
+	if err != nil {
+		mapTournamentErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, list)
+}
+
 type tournamentPayBody struct {
-	Method string `json:"method"`
-	Holder string `json:"holder"`
-	Number string `json:"number"`
-	Expiry string `json:"expiry"`
-	CVV    string `json:"cvv"`
+	Method     string  `json:"method"`
+	Holder     string  `json:"holder"`
+	Number     string  `json:"number"`
+	Expiry     string  `json:"expiry"`
+	CVV        string  `json:"cvv"`
+	FullName   string  `json:"full_name"`
+	CPF        string  `json:"cpf"`
+	Phone      string  `json:"phone"`
+	Email      string  `json:"email"`
+	Instagram  string  `json:"instagram"`
+	WeightKG   float64 `json:"weight_kg"`
+	TimeSlotID string  `json:"time_slot_id"`
 }
 
 func (h TournamentsHandler) RegisterAndPay(w http.ResponseWriter, r *http.Request) {
@@ -72,7 +90,22 @@ func (h TournamentsHandler) RegisterAndPay(w http.ResponseWriter, r *http.Reques
 			last4 = digits[len(digits)-4:]
 		}
 	}
-	reg, err := h.Svc.RegisterAndPay(r.Context(), actor, r.PathValue("idOrSlug"), method, last4)
+	slotID, err := uuid.Parse(strings.TrimSpace(body.TimeSlotID))
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_time_slot"})
+		return
+	}
+	reg, err := h.Svc.RegisterAndPay(r.Context(), actor, r.PathValue("idOrSlug"), tournaments.RegistrationInput{
+		Method:     method,
+		Last4:      last4,
+		FullName:   body.FullName,
+		CPF:        body.CPF,
+		Phone:      body.Phone,
+		Email:      body.Email,
+		Instagram:  body.Instagram,
+		WeightKG:   body.WeightKG,
+		TimeSlotID: slotID,
+	})
 	if err != nil {
 		mapTournamentErr(w, err)
 		return
@@ -114,6 +147,10 @@ func mapTournamentErr(w http.ResponseWriter, err error) {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "already_registered"})
 	case errors.Is(err, tournaments.ErrEventClosed):
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "event_closed"})
+	case errors.Is(err, tournaments.ErrSlotTaken):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "slot_taken"})
+	case errors.Is(err, tournaments.ErrWeightLow):
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "weight_too_low"})
 	case errors.Is(err, tournaments.ErrUnauthorized):
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 	default:
