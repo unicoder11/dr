@@ -127,9 +127,22 @@ func (h TournamentsHandler) ListMine(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, list)
 }
 
+func (h TournamentsHandler) AdminSummary(w http.ResponseWriter, r *http.Request) {
+	series := strings.TrimSpace(r.URL.Query().Get("series"))
+	summary, err := h.Svc.AdminSummary(r.Context(), series)
+	if err != nil {
+		mapTournamentErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, summary)
+}
+
 func (h TournamentsHandler) AdminList(w http.ResponseWriter, r *http.Request) {
-	uf := r.URL.Query().Get("uf")
-	list, err := h.Svc.AdminList(r.Context(), uf)
+	list, err := h.Svc.AdminList(r.Context(), tournaments.AdminListFilter{
+		UF:     r.URL.Query().Get("uf"),
+		Status: r.URL.Query().Get("status"),
+		Query:  r.URL.Query().Get("q"),
+	})
 	if err != nil {
 		mapTournamentErr(w, err)
 		return

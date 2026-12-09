@@ -460,10 +460,28 @@ export const api = {
     ),
   myTournamentRegistrations: () =>
     request<TournamentRegistration[]>("/api/v1/me/tournament-registrations"),
-  adminTournamentRegistrations: (uf?: string) =>
-    request<TournamentRegistration[]>(
-      `/api/v1/admin/tournament-registrations${uf ? `?uf=${encodeURIComponent(uf)}` : ""}`,
-    ),
+  adminTournamentRegistrations: (params?: {
+    uf?: string;
+    status?: string;
+    q?: string;
+  }) => {
+    const q = new URLSearchParams();
+    if (params?.uf) q.set("uf", params.uf);
+    if (params?.status) q.set("status", params.status);
+    if (params?.q) q.set("q", params.q);
+    const qs = q.toString();
+    return request<TournamentRegistration[]>(
+      `/api/v1/admin/tournament-registrations${qs ? `?${qs}` : ""}`,
+    );
+  },
+  adminTournamentSummary: (series?: string) => {
+    const q = new URLSearchParams();
+    if (series) q.set("series", series);
+    const qs = q.toString();
+    return request<TournamentAdminSummary>(
+      `/api/v1/admin/tournament-summary${qs ? `?${qs}` : ""}`,
+    );
+  },
   rankings: (params?: { modality?: string; season?: string }) => {
     const q = new URLSearchParams();
     if (params?.modality) q.set("modality", params.modality);
@@ -827,4 +845,29 @@ export type TournamentRegistration = {
   user_email?: string;
   user_display_name?: string;
   username?: string;
+};
+
+export type TournamentAdminStageStat = {
+  uf: string;
+  stage_name: string;
+  dates_label: string;
+  fee_cents: number;
+  final_slots: number;
+  total: number;
+  paid: number;
+  pending: number;
+  paid_cents: number;
+  pending_cents: number;
+  sort_order: number;
+};
+
+export type TournamentAdminSummary = {
+  series: string;
+  season: string;
+  total: number;
+  paid: number;
+  pending: number;
+  paid_cents: number;
+  pending_cents: number;
+  by_stage: TournamentAdminStageStat[];
 };

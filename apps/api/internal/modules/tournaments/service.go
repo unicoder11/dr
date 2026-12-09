@@ -389,11 +389,93 @@ func (s *Service) ListMine(ctx context.Context, userID uuid.UUID) ([]Registratio
 	return scanRegistrations(rows, false)
 }
 
-func (s *Service) AdminList(ctx context.Context, uf string) ([]Registration, error) {
+type AdminStageStat struct {
+	UF            string `json:"uf"`
+	StageName     string `json:"stage_name"`
+	DatesLabel    string `json:"dates_label"`
+	FeeCents      int    `json:"fee_cents"`
+	FinalSlots    int    `json:"final_slots"`
+	Total         int    `json:"total"`
+	Paid          int    `json:"paid"`
+	Pending       int    `json:"pending"`
+	PaidCents     int    `json:"paid_cents"`
+	PendingCents  int    `json:"pending_cents"`
+	SortOrder     int    `json:"sort_order"`
+}
+
+type AdminSummary struct {
+	Series       string          `json:"series"`
+	Season       string          `json:"season"`
+	Total        int             `json:"total"`
+	Paid         int             `json:"paid"`
+	Pending      int             `json:"pending"`
+	PaidCents    int             `json:"paid_cents"`
+	PendingCents int             `json:"pending_cents"`
+	ByStage      []AdminStageStat `json:"by_stage"`
+}
+
+func (s *Service) AdminSummary(ctx context.Context, series string) (AdminSummary, error) {
+	out := AdminSummary{Series: "BSAK", Season: "2026", ByStage: []AdminStageStat{}}
+	if s.db == nil {
+		return out, ErrNotFound
+	}
+	if series == "" {
+		series = "BSAK"
+	}
+	out.Series = series
+	rows, err := s.db.Query(ctx, `
+		SELECT e.uf, e.stage_name, e.dates_label, e.fee_cents, e.slots, e.sort_order, e.season,
+		       COUNT(r.id)::int,
+		       COUNT(*) FILTER (WHERE r.payment_status = 'paid')::int,
+		       COUNT(*) FILTER (WHERE r.id IS NOT NULL AND r.payment_status <> 'paid')::int,
+		       COALESCE(SUM(r.fee_cents) FILTER (WHERE r.payment_status = 'paid'), 0)::int,
+		       COALESCE(SUM(r.fee_cents) FILTER (WHERE r.id IS NOT NULL AND r.payment_status <> 'paid'), 0)::int
+		FROM tournament_events e
+		LEFT JOIN tournament_registrations r ON r.event_id = e.id
+		WHERE e.series = $1
+		GROUP BY e.id
+		ORDER BY e.sort_order ASC, e.uf ASC
+	`, series)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var st AdminStageStat
+		var season string
+		if err := rows.Scan(
+			&st.UF, &st.StageName, &st.DatesLabel, &st.FeeCents, &st.FinalSlots, &st.SortOrder, &season,
+			&st.Total, &st.Paid, &st.Pending, &st.PaidCents, &st.PendingCents,
+		); err != nil {
+			return out, err
+		}
+		if season != "" {
+			out.Season = season
+		}
+		out.Total += st.Total
+		out.Paid += st.Paid
+		out.Pending += st.Pending
+		out.PaidCents += st.PaidCents
+		out.PendingCents += st.PendingCents
+		out.ByStage = append(out.ByStage, st)
+	}
+	return out, rows.Err()
+}
+
+type AdminListFilter struct {
+	UF     string
+	Status string
+	Query  string
+}
+
+func (s *Service) AdminList(ctx context.Context, filter AdminListFilter) ([]Registration, error) {
 	if s.db == nil {
 		return nil, ErrNotFound
 	}
-	uf = strings.ToUpper(strings.TrimSpace(uf))
+	uf := strings.ToUpper(strings.TrimSpace(filter.UF))
+	status := strings.ToLower(strings.TrimSpace(filter.Status))
+	q := strings.TrimSpace(filter.Query)
+	like := "%" + strings.ToLower(q) + "%"
 	rows, err := s.db.Query(ctx, `
 		SELECT r.id, r.event_id, r.user_id, r.fee_cents, r.currency, r.method, r.payment_status,
 		       r.provider_payment_id, r.created_at, r.paid_at,
@@ -407,9 +489,21 @@ func (s *Service) AdminList(ctx context.Context, uf string) ([]Registration, err
 		JOIN users u ON u.id = r.user_id
 		LEFT JOIN tournament_time_slots ts ON ts.id = r.time_slot_id
 		WHERE ($1 = '' OR e.uf = $1)
+		  AND ($2 = '' OR r.payment_status = $2)
+		  AND (
+		    $3 = '' OR
+		    lower(COALESCE(r.full_name,'')) LIKE $4 OR
+		    lower(COALESCE(r.email,'')) LIKE $4 OR
+		    lower(COALESCE(r.cpf,'')) LIKE $4 OR
+		    lower(COALESCE(r.phone,'')) LIKE $4 OR
+		    lower(COALESCE(r.instagram,'')) LIKE $4 OR
+		    lower(COALESCE(u.email,'')) LIKE $4 OR
+		    lower(COALESCE(u.display_name,'')) LIKE $4 OR
+		    lower(COALESCE(u.username,'')) LIKE $4
+		  )
 		ORDER BY r.created_at DESC
-		LIMIT 500
-	`, uf)
+		LIMIT 2000
+	`, uf, status, q, like)
 	if err != nil {
 		return nil, err
 	}
