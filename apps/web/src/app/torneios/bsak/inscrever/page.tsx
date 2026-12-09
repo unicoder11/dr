@@ -2,11 +2,9 @@
 
 import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { DayPicker } from "react-day-picker";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import QRCode from "qrcode";
-import "react-day-picker/style.css";
 import { api, type TournamentEvent, type TournamentTimeSlot } from "@/lib/api";
 import { pixCopiaECola } from "@/lib/pix";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -59,7 +57,7 @@ function InscreverInner() {
   const [password, setPassword] = useState("");
   const [password2, setPassword2] = useState("");
 
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>();
+  const [selectedDateKey, setSelectedDateKey] = useState<string>("");
   const [slots, setSlots] = useState<TournamentTimeSlot[]>([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<TournamentTimeSlot | null>(null);
@@ -82,35 +80,41 @@ function InscreverInner() {
     setEmail((v) => v || user.email || "");
   }, [authLoading, user]);
 
-  const sessionDates = useMemo(() => {
-    const fromApi = event?.session_dates || [];
-    return new Set(fromApi.map((d) => d.slice(0, 10)));
-  }, [event]);
+  const availableDates = useMemo(() => {
+    const fromApi = (event?.session_dates || []).map((d) => d.slice(0, 10));
+    const fromStage = stage?.sessionDates ? [...stage.sessionDates] : [];
+    const merged = fromApi.length > 0 ? fromApi : fromStage;
+    return [...new Set(merged)].sort();
+  }, [event, stage]);
 
-  const sessionDateObjs = useMemo(
-    () => [...sessionDates].sort().map((d) => parseISO(d)),
-    [sessionDates],
-  );
-
-  const defaultMonth = sessionDateObjs[0] || new Date(2026, 1, 1);
+  const datesByMonth = useMemo(() => {
+    const groups: { key: string; label: string; dates: string[] }[] = [];
+    for (const d of availableDates) {
+      const label = format(parseISO(d), "MMMM yyyy", { locale: ptBR });
+      const key = d.slice(0, 7);
+      const last = groups[groups.length - 1];
+      if (last && last.key === key) last.dates.push(d);
+      else groups.push({ key, label, dates: [d] });
+    }
+    return groups;
+  }, [availableDates]);
 
   useEffect(() => {
-    if (!selectedDate || !stage) {
+    if (!selectedDateKey || !stage) {
       setSlots([]);
       return;
     }
-    const date = format(selectedDate, "yyyy-MM-dd");
     setSlotsLoading(true);
     setSelectedSlot(null);
     api
-      .tournamentAvailability(eventKey, date)
+      .tournamentAvailability(eventKey, selectedDateKey)
       .then(setSlots)
       .catch((e) => {
         setSlots([]);
         setError(e instanceof Error ? e.message : "erro ao carregar horários");
       })
       .finally(() => setSlotsLoading(false));
-  }, [selectedDate, eventKey, stage]);
+  }, [selectedDateKey, eventKey, stage]);
 
   const feeCents = event?.fee_cents ?? bsak.entryFeeCents;
   const pixTx = user?.id || email.trim() || "guest";
@@ -197,12 +201,18 @@ function InscreverInner() {
   }
 
   function goPagar() {
-    if (!selectedDate || !selectedSlot) {
+    if (!selectedDateKey || !selectedSlot) {
       setError("Escolha data e horário da prova.");
       return;
     }
     setError(null);
     setStep("pagar");
+  }
+
+  function pickDate(dateKey: string) {
+    setError(null);
+    setSelectedDateKey(dateKey);
+    setSelectedSlot(null);
   }
 
   async function pay(payload: {
@@ -265,7 +275,7 @@ function InscreverInner() {
     return <div className="px-6 py-28 text-center text-silver">Carregando inscrição…</div>;
   }
 
-  if (done && selectedSlot && selectedDate) {
+  if (done && selectedSlot && selectedDateKey) {
     return (
       <GlassShell bg={bsak.banner}>
         <GlassPanel className="mx-auto max-w-lg !rounded-2xl p-7 text-center">
@@ -277,7 +287,8 @@ function InscreverInner() {
             {stage.stage} ({stage.uf})
           </p>
           <p className="mt-4 font-display text-2xl text-lime">
-            {format(selectedDate, "dd MMM yyyy", { locale: ptBR })} · {selectedSlot.label}
+            {format(parseISO(selectedDateKey), "dd MMM yyyy", { locale: ptBR })} ·{" "}
+            {selectedSlot.label}
           </p>
           <p className="mt-2 text-sm text-silver">
             {fullName} · @{instagram.replace(/^@/, "")} · {Number(weight.replace(",", "."))} kg
@@ -438,94 +449,148 @@ function InscreverInner() {
         ) : null}
 
         {step === "agenda" ? (
-          <div className="mt-6 grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
-            <GlassPanel className="!rounded-2xl p-5 md:p-6">
-              <h2 className="font-display text-3xl text-white">Escolha o dia</h2>
-              <p className="mt-2 text-sm text-silver">
-                Só aparecem os dias oficiais da etapa {stage.stage}.
-              </p>
-              <div className="bsak-daypicker mt-5 flex justify-center">
-                <DayPicker
-                  mode="single"
-                  locale={ptBR}
-                  defaultMonth={defaultMonth}
-                  selected={selectedDate}
-                  onSelect={(d) => setSelectedDate(d)}
-                  disabled={(date) => !sessionDates.has(format(date, "yyyy-MM-dd"))}
-                  modifiers={{
-                    available: sessionDateObjs,
-                  }}
-                  classNames={{
-                    root: "rdp-root text-white",
-                    month_caption: "font-display text-xl text-white",
-                    weekday: "text-silver text-xs uppercase",
-                    day_button:
-                      "rounded-xl hover:bg-lime/20 aria-selected:bg-lime aria-selected:text-racing",
-                    selected: "bg-lime text-racing font-semibold",
-                    disabled: "opacity-25",
-                    today: "border border-lime/40",
-                  }}
-                />
+          <div className="mt-6 space-y-4">
+            <GlassPanel className="!rounded-2xl p-5 md:p-7">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-lime">
+                    Etapa {stage.uf}
+                  </p>
+                  <h2 className="mt-1 font-display text-3xl text-white md:text-4xl">
+                    Escolha o dia
+                  </h2>
+                  <p className="mt-2 text-sm text-silver">
+                    Apenas os dias oficiais de {stage.stage}: {stage.datesShort}.
+                  </p>
+                </div>
+                <p className="rounded-full border border-white/15 px-3 py-1 text-xs text-silver">
+                  {availableDates.length} dias disponíveis
+                </p>
               </div>
+
+              {availableDates.length === 0 ? (
+                <p className="mt-8 text-sm text-silver">Carregando datas da etapa…</p>
+              ) : (
+                <div className="mt-6 space-y-6">
+                  {datesByMonth.map((group) => (
+                    <div key={group.key}>
+                      <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.24em] text-lime">
+                        {group.label}
+                      </p>
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+                        {group.dates.map((dateKey) => {
+                          const active = selectedDateKey === dateKey;
+                          const day = parseISO(dateKey);
+                          return (
+                            <button
+                              key={dateKey}
+                              type="button"
+                              onClick={() => pickDate(dateKey)}
+                              className={`rounded-2xl border px-3 py-4 text-left transition ${
+                                active
+                                  ? "border-lime bg-lime text-racing shadow-[0_0_24px_rgba(199,240,0,0.25)]"
+                                  : "border-white/12 bg-black/35 text-white hover:border-lime/50 hover:bg-white/5"
+                              }`}
+                            >
+                              <p
+                                className={`text-[10px] font-semibold uppercase tracking-[0.18em] ${
+                                  active ? "text-racing/70" : "text-silver"
+                                }`}
+                              >
+                                {format(day, "EEEE", { locale: ptBR })}
+                              </p>
+                              <p className="mt-1 font-display text-2xl uppercase tracking-wide">
+                                {format(day, "dd MMM", { locale: ptBR })}
+                              </p>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </GlassPanel>
 
-            <GlassPanel className="!rounded-2xl p-5 md:p-6">
-              <h2 className="font-display text-3xl text-white">Horário</h2>
+            <GlassPanel className="!rounded-2xl p-5 md:p-7">
+              <h2 className="font-display text-3xl text-white md:text-4xl">Horário</h2>
               <p className="mt-2 text-sm text-silver">
-                Kartódromo: 09h–20h · 1h por piloto. Horários ocupados não aparecem.
+                Kartódromo 09h–20h · 1 hora por piloto. Ocupados não aparecem.
               </p>
-              {!selectedDate ? (
-                <p className="mt-8 text-sm text-silver">Selecione um dia no calendário.</p>
+
+              {!selectedDateKey ? (
+                <div className="mt-6 rounded-2xl border border-dashed border-white/15 bg-black/20 px-4 py-8 text-center text-sm text-silver">
+                  Toque em um dia acima para ver os horários livres.
+                </div>
               ) : slotsLoading ? (
-                <p className="mt-8 text-sm text-silver">Carregando horários…</p>
+                <p className="mt-8 text-sm text-silver">Carregando horários de {selectedDateKey}…</p>
               ) : slots.length === 0 ? (
-                <p className="mt-8 text-sm text-silver">
+                <div className="mt-6 rounded-2xl border border-white/10 bg-black/30 px-4 py-8 text-center text-sm text-silver">
                   Sem horários livres neste dia. Escolha outra data.
-                </p>
+                </div>
               ) : (
-                <div className="mt-6 grid grid-cols-3 gap-2 sm:grid-cols-4">
+                <div className="mt-6 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
                   {slots.map((slot) => {
                     const active = selectedSlot?.id === slot.id;
+                    const endHour = String(Number(slot.label.slice(0, 2)) + 1).padStart(2, "0");
                     return (
                       <button
                         key={slot.id}
                         type="button"
-                        onClick={() => setSelectedSlot(slot)}
-                        className={`rounded-2xl border px-3 py-3 text-sm font-semibold transition ${
+                        onClick={() => {
+                          setError(null);
+                          setSelectedSlot(slot);
+                        }}
+                        className={`rounded-2xl border px-2 py-3 text-center transition ${
                           active
                             ? "border-lime bg-lime text-racing"
-                            : "border-white/15 bg-black/30 text-white hover:border-lime/50"
+                            : "border-white/12 bg-black/35 text-white hover:border-lime/50"
                         }`}
                       >
-                        {slot.label}
+                        <p className="font-display text-xl">{slot.label}</p>
+                        <p className={`text-[10px] ${active ? "text-racing/70" : "text-silver"}`}>
+                          até {endHour}:00
+                        </p>
                       </button>
                     );
                   })}
                 </div>
               )}
 
-              {selectedDate && selectedSlot ? (
-                <div className="mt-6 rounded-2xl border border-lime/30 bg-lime/10 p-4">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-lime">
-                    Sua reserva
-                  </p>
-                  <p className="mt-1 font-display text-2xl text-white">
-                    {format(selectedDate, "EEEE, dd MMM", { locale: ptBR })}
-                  </p>
-                  <p className="text-lime">{selectedSlot.label} –{" "}
-                    {String(Number(selectedSlot.label.slice(0, 2)) + 1).padStart(2, "0")}:00
-                  </p>
+              {selectedDateKey && selectedSlot ? (
+                <div className="mt-6 rounded-2xl border border-lime/35 bg-lime/10 p-4 md:flex md:items-center md:justify-between md:gap-4">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-lime">
+                      Sua reserva
+                    </p>
+                    <p className="mt-1 font-display text-2xl text-white">
+                      {format(parseISO(selectedDateKey), "EEEE, dd MMM yyyy", { locale: ptBR })}
+                    </p>
+                    <p className="text-lime">
+                      {selectedSlot.label} –{" "}
+                      {String(Number(selectedSlot.label.slice(0, 2)) + 1).padStart(2, "0")}:00
+                    </p>
+                  </div>
+                  <Button onClick={goPagar} className="mt-4 md:mt-0">
+                    Continuar · pagar {formatBRL(feeCents / 100)}
+                  </Button>
                 </div>
-              ) : null}
+              ) : (
+                <div className="mt-8 flex flex-wrap gap-3">
+                  <Button onClick={goPagar} disabled>
+                    Continuar · pagar {formatBRL(feeCents / 100)}
+                  </Button>
+                  <Button variant="ghost" onClick={() => setStep("dados")}>
+                    Voltar
+                  </Button>
+                </div>
+              )}
 
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Button onClick={goPagar} disabled={!selectedSlot}>
-                  Continuar · pagar {formatBRL(feeCents / 100)}
-                </Button>
-                <Button variant="ghost" onClick={() => setStep("dados")}>
+              {selectedDateKey && selectedSlot ? (
+                <Button variant="ghost" className="mt-3" onClick={() => setStep("dados")}>
                   Voltar
                 </Button>
-              </div>
+              ) : null}
             </GlassPanel>
           </div>
         ) : null}
@@ -538,8 +603,10 @@ function InscreverInner() {
               </p>
               <p className="mt-2 font-display text-3xl text-white">{fullName}</p>
               <p className="mt-1 text-sm text-silver">
-                {stage.stage} · {selectedDate && format(selectedDate, "dd/MM/yyyy")} ·{" "}
-                {selectedSlot?.label} · {weight} kg · @{instagram.replace(/^@/, "")}
+                {stage.stage} ·{" "}
+                {selectedDateKey &&
+                  format(parseISO(selectedDateKey), "dd/MM/yyyy")}{" "}
+                · {selectedSlot?.label} · {weight} kg · @{instagram.replace(/^@/, "")}
               </p>
               <p className="mt-4 font-display text-4xl text-lime">{formatBRL(feeCents / 100)}</p>
             </GlassPanel>
