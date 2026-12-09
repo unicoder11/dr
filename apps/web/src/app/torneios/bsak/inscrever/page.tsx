@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { DayPicker } from "react-day-picker";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -32,11 +32,10 @@ export default function BsakInscreverPage() {
 }
 
 function InscreverInner() {
-  const router = useRouter();
   const search = useSearchParams();
   const uf = (search.get("uf") || "").toUpperCase();
   const stage = getBsakStageByUf(uf);
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, setUser } = useAuth();
 
   const [step, setStep] = useState<Step>("dados");
   const [event, setEvent] = useState<TournamentEvent | null>(null);
@@ -57,6 +56,8 @@ function InscreverInner() {
   const [email, setEmail] = useState("");
   const [instagram, setInstagram] = useState("");
   const [weight, setWeight] = useState("");
+  const [password, setPassword] = useState("");
+  const [password2, setPassword2] = useState("");
 
   const [selectedDate, setSelectedDate] = useState<Date | undefined>();
   const [slots, setSlots] = useState<TournamentTimeSlot[]>([]);
@@ -65,21 +66,21 @@ function InscreverInner() {
 
   const nextPath = `/torneios/bsak/inscrever?uf=${uf}`;
   const eventKey = bsakEventSlug(uf || "xx");
+  const needsAccount = !user;
 
   useEffect(() => {
-    if (authLoading) return;
     if (!stage) return;
-    if (!user) {
-      router.replace(`/entrar?next=${encodeURIComponent(nextPath)}`);
-      return;
-    }
-    setFullName((v) => v || user.display_name || "");
-    setEmail((v) => v || user.email || "");
     api
       .tournamentEvent(eventKey)
       .then(setEvent)
       .catch((e) => setError(e instanceof Error ? e.message : "erro"));
-  }, [authLoading, user, stage, router, nextPath, eventKey]);
+  }, [stage, eventKey]);
+
+  useEffect(() => {
+    if (authLoading || !user) return;
+    setFullName((v) => v || user.display_name || "");
+    setEmail((v) => v || user.email || "");
+  }, [authLoading, user]);
 
   const sessionDates = useMemo(() => {
     const fromApi = event?.session_dates || [];
@@ -112,9 +113,10 @@ function InscreverInner() {
   }, [selectedDate, eventKey, stage]);
 
   const feeCents = event?.fee_cents ?? bsak.entryFeeCents;
+  const pixTx = user?.id || email.trim() || "guest";
   const pix = useMemo(
-    () => (stage && user ? pixCopiaECola(feeCents, `bsak-${stage.uf}-${user.id}`) : ""),
-    [stage, feeCents, user],
+    () => (stage ? pixCopiaECola(feeCents, `bsak-${stage.uf}-${pixTx}`) : ""),
+    [stage, feeCents, pixTx],
   );
 
   useEffect(() => {
@@ -133,7 +135,55 @@ function InscreverInner() {
     if (!instagram.trim()) return "Informe o Instagram.";
     const w = Number(weight.replace(",", "."));
     if (!Number.isFinite(w) || w < 60) return "Peso mínimo: 60 kg.";
+    if (needsAccount) {
+      if (password.length < 8) return "Senha com no mínimo 8 caracteres.";
+      if (password !== password2) return "As senhas não conferem.";
+    }
     return null;
+  }
+
+  async function ensureAccount() {
+    if (user) return user;
+    const base =
+      instagram
+        .replace(/^@/, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, "")
+        .slice(0, 18) ||
+      email
+        .split("@")[0]
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, "")
+        .slice(0, 18) ||
+      "piloto";
+    let username = base;
+    try {
+      const created = await api.register({
+        email: email.trim().toLowerCase(),
+        password,
+        username,
+        display_name: fullName.trim(),
+      });
+      setUser(created);
+      return created;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "erro";
+      if (msg === "email_taken") {
+        throw new Error("Este e-mail já tem conta. Entre e continue a inscrição.");
+      }
+      if (msg === "username_taken") {
+        username = `${base}${Math.floor(100 + Math.random() * 900)}`;
+        const created = await api.register({
+          email: email.trim().toLowerCase(),
+          password,
+          username,
+          display_name: fullName.trim(),
+        });
+        setUser(created);
+        return created;
+      }
+      throw e instanceof Error ? e : new Error("Não foi possível criar a conta.");
+    }
   }
 
   function goAgenda() {
@@ -166,6 +216,7 @@ function InscreverInner() {
     setBusy(true);
     setError(null);
     try {
+      await ensureAccount();
       await api.registerTournamentPay(eventKey, {
         ...payload,
         full_name: fullName.trim(),
@@ -186,9 +237,12 @@ function InscreverInner() {
             ? "Peso mínimo: 60 kg."
             : msg === "already_registered"
               ? "Você já está inscrito nesta etapa."
-              : msg,
+              : msg.includes("já tem conta")
+                ? msg
+                : msg,
       );
       if (msg === "slot_taken") setStep("agenda");
+      if (msg.includes("já tem conta")) setStep("dados");
     } finally {
       setBusy(false);
     }
@@ -207,7 +261,7 @@ function InscreverInner() {
     );
   }
 
-  if (authLoading || !user) {
+  if (authLoading) {
     return <div className="px-6 py-28 text-center text-silver">Carregando inscrição…</div>;
   }
 
@@ -275,7 +329,9 @@ function InscreverInner() {
           <GlassPanel className="mt-6 !rounded-2xl p-5 md:p-7">
             <h2 className="font-display text-3xl text-white">Dados do piloto</h2>
             <p className="mt-2 text-sm text-silver">
-              Preencha com atenção — usamos esses dados no check-in da prova.
+              {needsAccount
+                ? "Preencha tudo aqui — criamos sua conta DR ao finalizar a inscrição."
+                : "Preencha com atenção — usamos esses dados no check-in da prova."}
             </p>
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               <Field label="Nome completo" className="sm:col-span-2">
@@ -313,6 +369,7 @@ function InscreverInner() {
                   onChange={(e) => setEmail(e.target.value)}
                   className={inputClass}
                   required
+                  disabled={!!user}
                 />
               </Field>
               <Field label="Instagram">
@@ -334,7 +391,43 @@ function InscreverInner() {
                   required
                 />
               </Field>
+              {needsAccount ? (
+                <>
+                  <Field label="Senha" hint="Mín. 8 caracteres">
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className={inputClass}
+                      required
+                      autoComplete="new-password"
+                    />
+                  </Field>
+                  <Field label="Confirmar senha">
+                    <input
+                      type="password"
+                      value={password2}
+                      onChange={(e) => setPassword2(e.target.value)}
+                      className={inputClass}
+                      required
+                      autoComplete="new-password"
+                    />
+                  </Field>
+                </>
+              ) : null}
             </div>
+            {needsAccount ? (
+              <p className="mt-4 text-sm text-silver">
+                Já tem conta?{" "}
+                <a
+                  href={`/entrar?next=${encodeURIComponent(nextPath)}`}
+                  className="font-semibold text-lime hover:brightness-110"
+                >
+                  Entrar
+                </a>{" "}
+                e continue a inscrição.
+              </p>
+            ) : null}
             <div className="mt-8 flex flex-wrap gap-3">
               <Button onClick={goAgenda}>Continuar · escolher horário</Button>
               <Button href={bsakStageHref(stage.uf)} variant="ghost">
