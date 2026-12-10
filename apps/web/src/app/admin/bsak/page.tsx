@@ -80,6 +80,7 @@ function BsakAdmin() {
     const header = [
       "criado_em",
       "piloto",
+      "nome_de_guerra",
       "cpf",
       "peso_kg",
       "email",
@@ -96,6 +97,7 @@ function BsakAdmin() {
       [
         r.created_at,
         r.full_name || r.user_display_name || r.username || "",
+        r.callsign || "",
         r.cpf || "",
         r.weight_kg ?? "",
         r.email || r.user_email || "",
@@ -298,15 +300,16 @@ function BsakAdmin() {
                       <td className="whitespace-nowrap px-4 py-3 text-silver">
                         {new Date(r.created_at).toLocaleString("pt-BR")}
                       </td>
-                      <td className="px-4 py-3">
-                        <p className="text-white">
-                          {r.full_name || r.user_display_name || r.username}
-                        </p>
-                        <p className="text-xs text-silver">
-                          CPF {r.cpf || "—"} ·{" "}
-                          {r.weight_kg != null ? `${r.weight_kg} kg` : "—"}
-                        </p>
-                      </td>
+                    <td className="px-4 py-3">
+                      <p className="text-white">
+                        {r.callsign || r.full_name || r.user_display_name || r.username}
+                      </p>
+                      <p className="text-xs text-silver">
+                        {r.callsign && r.full_name ? `${r.full_name} · ` : ""}
+                        CPF {r.cpf || "—"} ·{" "}
+                        {r.weight_kg != null ? `${r.weight_kg} kg` : "—"}
+                      </p>
+                    </td>
                       <td className="px-4 py-3 text-sm text-silver">
                         <p>{r.email || r.user_email}</p>
                         <p>@{String(r.instagram || "").replace(/^@/, "") || "—"}</p>

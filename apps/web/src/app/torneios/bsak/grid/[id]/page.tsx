@@ -141,9 +141,10 @@ export default function BsakGridPage() {
             {paid ? "Você está no grid" : "Reserva pendente"}
           </p>
           <h1 className="relative mt-3 font-display text-5xl leading-none text-white md:text-7xl">
-            {reg.full_name || user.display_name}
+            {reg.callsign || reg.full_name || user.display_name}
           </h1>
           <p className="relative mt-3 text-lg text-silver">
+            {reg.full_name ? `${reg.full_name} · ` : ""}
             @{String(reg.instagram || user.username || "").replace(/^@/, "")} ·{" "}
             {reg.event_stage_name} ({reg.event_uf})
           </p>
@@ -218,6 +219,9 @@ export default function BsakGridPage() {
             <ul className="mt-3 space-y-2 text-sm text-silver">
               <li>
                 <span className="text-white">Nome:</span> {reg.full_name || "—"}
+              </li>
+              <li>
+                <span className="text-white">Nome de guerra:</span> {reg.callsign || "—"}
               </li>
               <li>
                 <span className="text-white">Peso corporal:</span>{" "}

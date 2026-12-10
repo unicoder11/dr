@@ -73,6 +73,7 @@ type RegistrationInput struct {
 	Method     string
 	Last4      string
 	FullName   string
+	Callsign   string
 	CPF        string
 	Phone      string
 	Email      string
@@ -93,6 +94,7 @@ type Registration struct {
 	CreatedAt         time.Time  `json:"created_at"`
 	PaidAt            *time.Time `json:"paid_at,omitempty"`
 	FullName          string     `json:"full_name,omitempty"`
+	Callsign          string     `json:"callsign,omitempty"`
 	CPF               string     `json:"cpf,omitempty"`
 	Phone             string     `json:"phone,omitempty"`
 	Email             string     `json:"email,omitempty"`
@@ -269,30 +271,31 @@ func (s *Service) ListAvailability(ctx context.Context, idOrSlugOrUF, date strin
 	return out, rows.Err()
 }
 
-func (s *Service) validatePilotInput(in RegistrationInput) (fullName, cpf, phone, email, instagram string, err error) {
+func (s *Service) validatePilotInput(in RegistrationInput) (fullName, callsign, cpf, phone, email, instagram string, err error) {
 	if in.Method != "pix" && in.Method != "card" {
-		return "", "", "", "", "", ErrInvalidInput
+		return "", "", "", "", "", "", ErrInvalidInput
 	}
 	fullName = strings.TrimSpace(in.FullName)
+	callsign = strings.TrimSpace(in.Callsign)
 	cpf = digitsOnly(in.CPF)
 	phone = digitsOnly(in.Phone)
 	email = strings.TrimSpace(strings.ToLower(in.Email))
 	instagram = normalizeInstagram(in.Instagram)
-	if fullName == "" || len(cpf) != 11 || !validCPF(cpf) || len(phone) < 10 || !looksLikeEmail(email) || instagram == "" {
-		return "", "", "", "", "", ErrInvalidInput
+	if fullName == "" || callsign == "" || len(cpf) != 11 || !validCPF(cpf) || len(phone) < 10 || !looksLikeEmail(email) || instagram == "" {
+		return "", "", "", "", "", "", ErrInvalidInput
 	}
 	if in.WeightKG < 60 {
-		return "", "", "", "", "", ErrWeightLow
+		return "", "", "", "", "", "", ErrWeightLow
 	}
 	if in.TimeSlotID == uuid.Nil {
-		return "", "", "", "", "", ErrInvalidInput
+		return "", "", "", "", "", "", ErrInvalidInput
 	}
-	return fullName, cpf, phone, email, instagram, nil
+	return fullName, callsign, cpf, phone, email, instagram, nil
 }
 
 // RegisterHold creates a pending inscription and holds the slot until payment is confirmed.
 func (s *Service) RegisterHold(ctx context.Context, actor IdentityActor, idOrSlugOrUF string, in RegistrationInput) (Registration, error) {
-	fullName, cpf, phone, email, instagram, err := s.validatePilotInput(in)
+	fullName, callsign, cpf, phone, email, instagram, err := s.validatePilotInput(in)
 	if err != nil {
 		return Registration{}, err
 	}
@@ -367,7 +370,8 @@ func (s *Service) RegisterHold(ctx context.Context, actor IdentityActor, idOrSlu
 
 	payload := map[string]any{
 		"method": in.Method, "kind": "tournament_entry", "uf": ev.UF, "phase": "hold",
-		"instagram": instagram, "weight_kg": in.WeightKG, "time_slot_id": in.TimeSlotID.String(),
+		"callsign": callsign, "instagram": instagram, "weight_kg": in.WeightKG,
+		"time_slot_id": in.TimeSlotID.String(),
 	}
 	raw, _ := json.Marshal(payload)
 	now := time.Now().UTC()
@@ -378,19 +382,19 @@ func (s *Service) RegisterHold(ctx context.Context, actor IdentityActor, idOrSlu
 			UPDATE tournament_registrations
 			SET fee_cents = $2, method = $3, payment_status = 'pending',
 			    provider_payment_id = NULL, raw_payload = $4::jsonb, paid_at = NULL,
-			    full_name = $5, cpf = $6, phone = $7, email = $8, instagram = $9,
-			    weight_kg = $10, time_slot_id = $11, created_at = $12
+			    full_name = $5, callsign = $6, cpf = $7, phone = $8, email = $9, instagram = $10,
+			    weight_kg = $11, time_slot_id = $12, created_at = $13
 			WHERE id = $1
 		`, regID, ev.FeeCents, in.Method, raw,
-			fullName, cpf, phone, email, instagram, in.WeightKG, in.TimeSlotID, now)
+			fullName, callsign, cpf, phone, email, instagram, in.WeightKG, in.TimeSlotID, now)
 	} else {
 		_, err = tx.Exec(ctx, `
 			INSERT INTO tournament_registrations (
 				id, event_id, user_id, fee_cents, currency, method, payment_status, raw_payload,
-				full_name, cpf, phone, email, instagram, weight_kg, time_slot_id, created_at
-			) VALUES ($1,$2,$3,$4,'BRL',$5,'pending',$6::jsonb,$7,$8,$9,$10,$11,$12,$13,$14)
+				full_name, callsign, cpf, phone, email, instagram, weight_kg, time_slot_id, created_at
+			) VALUES ($1,$2,$3,$4,'BRL',$5,'pending',$6::jsonb,$7,$8,$9,$10,$11,$12,$13,$14,$15)
 		`, regID, ev.ID, actor.ID, ev.FeeCents, in.Method, raw,
-			fullName, cpf, phone, email, instagram, in.WeightKG, in.TimeSlotID, now)
+			fullName, callsign, cpf, phone, email, instagram, in.WeightKG, in.TimeSlotID, now)
 	}
 	if err != nil {
 		if strings.Contains(err.Error(), "tournament_registrations_time_slot_uidx") {
@@ -431,7 +435,7 @@ func (s *Service) ConfirmPay(ctx context.Context, actor IdentityActor, registrat
 	err = tx.QueryRow(ctx, `
 		SELECT r.id, r.event_id, r.user_id, r.fee_cents, r.currency, r.method, r.payment_status,
 		       r.provider_payment_id, r.created_at, r.paid_at,
-		       COALESCE(r.full_name,''), COALESCE(r.cpf,''), COALESCE(r.phone,''), COALESCE(r.email,''),
+		       COALESCE(r.full_name,''), COALESCE(r.callsign,''), COALESCE(r.cpf,''), COALESCE(r.phone,''), COALESCE(r.email,''),
 		       COALESCE(r.instagram,''), r.weight_kg, r.time_slot_id
 		FROM tournament_registrations r
 		WHERE r.id = $1
@@ -439,7 +443,7 @@ func (s *Service) ConfirmPay(ctx context.Context, actor IdentityActor, registrat
 	`, registrationID).Scan(
 		&reg.ID, &eventID, &reg.UserID, &reg.FeeCents, &reg.Currency, &reg.Method, &reg.PaymentStatus,
 		&reg.ProviderPaymentID, &reg.CreatedAt, &reg.PaidAt,
-		&reg.FullName, &reg.CPF, &reg.Phone, &reg.Email, &reg.Instagram, &weight, &slotID,
+		&reg.FullName, &reg.Callsign, &reg.CPF, &reg.Phone, &reg.Email, &reg.Instagram, &weight, &slotID,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Registration{}, ErrNotFound
@@ -549,7 +553,7 @@ func (s *Service) ListMine(ctx context.Context, userID uuid.UUID) ([]Registratio
 	rows, err := s.db.Query(ctx, `
 		SELECT r.id, r.event_id, r.user_id, r.fee_cents, r.currency, r.method, r.payment_status,
 		       r.provider_payment_id, r.created_at, r.paid_at,
-		       COALESCE(r.full_name,''), COALESCE(r.cpf,''), COALESCE(r.phone,''), COALESCE(r.email,''),
+		       COALESCE(r.full_name,''), COALESCE(r.callsign,''), COALESCE(r.cpf,''), COALESCE(r.phone,''), COALESCE(r.email,''),
 		       COALESCE(r.instagram,''), r.weight_kg, r.time_slot_id,
 		       ts.starts_at, ts.ends_at,
 		       e.slug, e.uf, e.stage_name, e.dates_label
@@ -573,7 +577,7 @@ func (s *Service) GetMine(ctx context.Context, userID, registrationID uuid.UUID)
 	row := s.db.QueryRow(ctx, `
 		SELECT r.id, r.event_id, r.user_id, r.fee_cents, r.currency, r.method, r.payment_status,
 		       r.provider_payment_id, r.created_at, r.paid_at,
-		       COALESCE(r.full_name,''), COALESCE(r.cpf,''), COALESCE(r.phone,''), COALESCE(r.email,''),
+		       COALESCE(r.full_name,''), COALESCE(r.callsign,''), COALESCE(r.cpf,''), COALESCE(r.phone,''), COALESCE(r.email,''),
 		       COALESCE(r.instagram,''), r.weight_kg, r.time_slot_id,
 		       ts.starts_at, ts.ends_at,
 		       e.slug, e.uf, e.stage_name, e.dates_label
@@ -589,7 +593,7 @@ func (s *Service) GetMine(ctx context.Context, userID, registrationID uuid.UUID)
 	err := row.Scan(
 		&r.ID, &r.EventID, &r.UserID, &r.FeeCents, &r.Currency, &r.Method, &r.PaymentStatus,
 		&r.ProviderPaymentID, &r.CreatedAt, &r.PaidAt,
-		&r.FullName, &r.CPF, &r.Phone, &r.Email, &r.Instagram, &weight, &slotID,
+		&r.FullName, &r.Callsign, &r.CPF, &r.Phone, &r.Email, &r.Instagram, &weight, &slotID,
 		&starts, &ends,
 		&r.EventSlug, &r.EventUF, &r.EventStageName, &r.EventDatesLabel,
 	)
@@ -696,7 +700,7 @@ func (s *Service) AdminList(ctx context.Context, filter AdminListFilter) ([]Regi
 	rows, err := s.db.Query(ctx, `
 		SELECT r.id, r.event_id, r.user_id, r.fee_cents, r.currency, r.method, r.payment_status,
 		       r.provider_payment_id, r.created_at, r.paid_at,
-		       COALESCE(r.full_name,''), COALESCE(r.cpf,''), COALESCE(r.phone,''), COALESCE(r.email,''),
+		       COALESCE(r.full_name,''), COALESCE(r.callsign,''), COALESCE(r.cpf,''), COALESCE(r.phone,''), COALESCE(r.email,''),
 		       COALESCE(r.instagram,''), r.weight_kg, r.time_slot_id,
 		       ts.starts_at, ts.ends_at,
 		       e.slug, e.uf, e.stage_name, e.dates_label,
@@ -710,6 +714,7 @@ func (s *Service) AdminList(ctx context.Context, filter AdminListFilter) ([]Regi
 		  AND (
 		    $3 = '' OR
 		    lower(COALESCE(r.full_name,'')) LIKE $4 OR
+		    lower(COALESCE(r.callsign,'')) LIKE $4 OR
 		    lower(COALESCE(r.email,'')) LIKE $4 OR
 		    lower(COALESCE(r.cpf,'')) LIKE $4 OR
 		    lower(COALESCE(r.phone,'')) LIKE $4 OR
@@ -738,7 +743,7 @@ func scanRegistrations(rows pgx.Rows, withUser bool) ([]Registration, error) {
 		args := []any{
 			&r.ID, &r.EventID, &r.UserID, &r.FeeCents, &r.Currency, &r.Method, &r.PaymentStatus,
 			&r.ProviderPaymentID, &r.CreatedAt, &r.PaidAt,
-			&r.FullName, &r.CPF, &r.Phone, &r.Email, &r.Instagram, &weight, &slotID,
+			&r.FullName, &r.Callsign, &r.CPF, &r.Phone, &r.Email, &r.Instagram, &weight, &slotID,
 			&starts, &ends,
 			&r.EventSlug, &r.EventUF, &r.EventStageName, &r.EventDatesLabel,
 		}
@@ -761,7 +766,7 @@ func (s *Service) getRegistration(ctx context.Context, id uuid.UUID) (Registrati
 	row := s.db.QueryRow(ctx, `
 		SELECT r.id, r.event_id, r.user_id, r.fee_cents, r.currency, r.method, r.payment_status,
 		       r.provider_payment_id, r.created_at, r.paid_at,
-		       COALESCE(r.full_name,''), COALESCE(r.cpf,''), COALESCE(r.phone,''), COALESCE(r.email,''),
+		       COALESCE(r.full_name,''), COALESCE(r.callsign,''), COALESCE(r.cpf,''), COALESCE(r.phone,''), COALESCE(r.email,''),
 		       COALESCE(r.instagram,''), r.weight_kg, r.time_slot_id,
 		       ts.starts_at, ts.ends_at,
 		       e.slug, e.uf, e.stage_name, e.dates_label
@@ -777,7 +782,7 @@ func (s *Service) getRegistration(ctx context.Context, id uuid.UUID) (Registrati
 	err := row.Scan(
 		&r.ID, &r.EventID, &r.UserID, &r.FeeCents, &r.Currency, &r.Method, &r.PaymentStatus,
 		&r.ProviderPaymentID, &r.CreatedAt, &r.PaidAt,
-		&r.FullName, &r.CPF, &r.Phone, &r.Email, &r.Instagram, &weight, &slotID,
+		&r.FullName, &r.Callsign, &r.CPF, &r.Phone, &r.Email, &r.Instagram, &weight, &slotID,
 		&starts, &ends,
 		&r.EventSlug, &r.EventUF, &r.EventStageName, &r.EventDatesLabel,
 	)

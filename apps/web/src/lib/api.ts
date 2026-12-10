@@ -440,6 +440,7 @@ export const api = {
     body: {
       method: "pix" | "card";
       full_name: string;
+      callsign: string;
       cpf: string;
       phone: string;
       email: string;
@@ -848,6 +849,7 @@ export type TournamentRegistration = {
   created_at: string;
   paid_at?: string;
   full_name?: string;
+  callsign?: string;
   cpf?: string;
   phone?: string;
   email?: string;

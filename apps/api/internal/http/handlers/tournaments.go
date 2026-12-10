@@ -59,6 +59,7 @@ type tournamentPayBody struct {
 	Expiry     string  `json:"expiry"`
 	CVV        string  `json:"cvv"`
 	FullName   string  `json:"full_name"`
+	Callsign   string  `json:"callsign"`
 	CPF        string  `json:"cpf"`
 	Phone      string  `json:"phone"`
 	Email      string  `json:"email"`
@@ -92,6 +93,7 @@ func (h TournamentsHandler) RegisterAndPay(w http.ResponseWriter, r *http.Reques
 	reg, err := h.Svc.RegisterHold(r.Context(), actor, r.PathValue("idOrSlug"), tournaments.RegistrationInput{
 		Method:     method,
 		FullName:   body.FullName,
+		Callsign:   body.Callsign,
 		CPF:        body.CPF,
 		Phone:      body.Phone,
 		Email:      body.Email,

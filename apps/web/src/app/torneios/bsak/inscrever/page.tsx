@@ -59,6 +59,7 @@ function InscreverInner() {
   const [holdReady, setHoldReady] = useState(false);
 
   const [fullName, setFullName] = useState("");
+  const [callsign, setCallsign] = useState("");
   const [cpf, setCpf] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -142,6 +143,7 @@ function InscreverInner() {
 
   function validateDados() {
     if (!fullName.trim()) return "Informe o nome completo.";
+    if (!callsign.trim()) return "Informe o nome de guerra.";
     const cpfDigits = cpf.replace(/\D/g, "");
     if (cpfDigits.length !== 11) return "CPF inválido.";
     if (phone.replace(/\D/g, "").length < 10) return "Telefone inválido.";
@@ -247,6 +249,7 @@ function InscreverInner() {
       const held = await api.registerTournamentPay(eventKey, {
         method,
         full_name: fullName.trim(),
+        callsign: callsign.trim(),
         cpf,
         phone,
         email: email.trim(),
@@ -392,10 +395,19 @@ function InscreverInner() {
                 : "Preencha com atenção — usamos esses dados no check-in da prova."}
             </p>
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <Field label="Nome completo" className="sm:col-span-2">
+              <Field label="Nome completo">
                 <input
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
+                  className={inputClass}
+                  required
+                />
+              </Field>
+              <Field label="Nome de guerra" hint="Como quer ser chamado no grid">
+                <input
+                  value={callsign}
+                  onChange={(e) => setCallsign(e.target.value)}
+                  placeholder="Ex.: Dotti"
                   className={inputClass}
                   required
                 />
@@ -666,9 +678,9 @@ function InscreverInner() {
               <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-lime">
                 Resumo
               </p>
-              <p className="mt-2 font-display text-3xl text-white">{fullName}</p>
+              <p className="mt-2 font-display text-3xl text-white">{callsign || fullName}</p>
               <p className="mt-1 text-sm text-silver">
-                {stage.stage} ·{" "}
+                {fullName} · {stage.stage} ·{" "}
                 {selectedDateKey &&
                   format(parseISO(selectedDateKey), "dd/MM/yyyy")}{" "}
                 · {selectedSlot?.label} · {weight} kg · @{instagram.replace(/^@/, "")}
