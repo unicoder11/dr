@@ -27,6 +27,16 @@ import {
 } from "@/lib/bsak";
 
 type Step = "dados" | "agenda" | "pagar";
+type DadosKey =
+  | "fullName"
+  | "callsign"
+  | "cpf"
+  | "phone"
+  | "email"
+  | "instagram"
+  | "weight"
+  | "password"
+  | "password2";
 
 export default function BsakInscreverPage() {
   return (
@@ -44,6 +54,7 @@ function InscreverInner() {
   const { user, loading: authLoading, setUser } = useAuth();
 
   const [step, setStep] = useState<Step>("dados");
+  const [dadosIndex, setDadosIndex] = useState(0);
   const [event, setEvent] = useState<TournamentEvent | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [method, setMethod] = useState<"pix" | "card">("pix");
@@ -77,6 +88,39 @@ function InscreverInner() {
   const eventKey = bsakEventSlug(uf || "xx");
   const needsAccount = !user;
 
+  const dadosSteps = useMemo(() => {
+    const base: { key: DadosKey; title: string; hint?: string }[] = [
+      { key: "fullName", title: "Qual é o seu nome completo?" },
+      {
+        key: "callsign",
+        title: "Qual é o seu nome de guerra?",
+        hint: "Como quer ser chamado no grid",
+      },
+      { key: "cpf", title: "Qual é o seu CPF?" },
+      { key: "phone", title: "Telefone / WhatsApp" },
+      { key: "email", title: "Qual é o seu e-mail?" },
+      { key: "instagram", title: "Qual é o seu Instagram?", hint: "Com ou sem @" },
+      {
+        key: "weight",
+        title: "Qual é o seu peso corporal?",
+        hint: "Mínimo 60 kg",
+      },
+    ];
+    if (needsAccount) {
+      base.push(
+        {
+          key: "password",
+          title: "Crie ou digite sua senha",
+          hint: "Nova conta: mín. 8. Se o e-mail já existe, use a senha da conta.",
+        },
+        { key: "password2", title: "Confirme a senha" },
+      );
+    }
+    return base;
+  }, [needsAccount]);
+
+  const currentDados = dadosSteps[Math.min(dadosIndex, dadosSteps.length - 1)];
+
   useEffect(() => {
     if (!stage) return;
     api
@@ -90,6 +134,10 @@ function InscreverInner() {
     setFullName((v) => v || user.display_name || "");
     setEmail((v) => v || user.email || "");
   }, [authLoading, user]);
+
+  useEffect(() => {
+    if (dadosIndex >= dadosSteps.length) setDadosIndex(Math.max(0, dadosSteps.length - 1));
+  }, [dadosIndex, dadosSteps.length]);
 
   const availableDates = useMemo(() => {
     const fromApi = (event?.session_dates || []).map((d) => d.slice(0, 10));
@@ -141,21 +189,62 @@ function InscreverInner() {
       .catch(() => setQr(""));
   }, [pix, step]);
 
+  function validateDadosField(key: DadosKey) {
+    switch (key) {
+      case "fullName":
+        return fullName.trim() ? null : "Informe o nome completo.";
+      case "callsign":
+        return callsign.trim() ? null : "Informe o nome de guerra.";
+      case "cpf":
+        return cpf.replace(/\D/g, "").length === 11 ? null : "CPF inválido.";
+      case "phone":
+        return phone.replace(/\D/g, "").length >= 10 ? null : "Telefone inválido.";
+      case "email":
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+          ? null
+          : "E-mail inválido.";
+      case "instagram":
+        return instagram.trim() ? null : "Informe o Instagram.";
+      case "weight": {
+        const w = Number(weight.replace(",", "."));
+        return Number.isFinite(w) && w >= 60 ? null : "Peso mínimo: 60 kg.";
+      }
+      case "password":
+        return password.length >= 8 ? null : "Senha com no mínimo 8 caracteres.";
+      case "password2":
+        return password === password2 ? null : "As senhas não conferem.";
+      default:
+        return null;
+    }
+  }
+
   function validateDados() {
-    if (!fullName.trim()) return "Informe o nome completo.";
-    if (!callsign.trim()) return "Informe o nome de guerra.";
-    const cpfDigits = cpf.replace(/\D/g, "");
-    if (cpfDigits.length !== 11) return "CPF inválido.";
-    if (phone.replace(/\D/g, "").length < 10) return "Telefone inválido.";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return "E-mail inválido.";
-    if (!instagram.trim()) return "Informe o Instagram.";
-    const w = Number(weight.replace(",", "."));
-    if (!Number.isFinite(w) || w < 60) return "Peso mínimo: 60 kg.";
-    if (needsAccount) {
-      if (password.length < 8) return "Senha com no mínimo 8 caracteres.";
-      if (password !== password2) return "As senhas não conferem.";
+    for (const item of dadosSteps) {
+      const err = validateDadosField(item.key);
+      if (err) return err;
     }
     return null;
+  }
+
+  function advanceDados() {
+    if (!currentDados) return;
+    const err = validateDadosField(currentDados.key);
+    if (err) {
+      setError(err);
+      return;
+    }
+    setError(null);
+    if (dadosIndex >= dadosSteps.length - 1) {
+      goAgenda();
+      return;
+    }
+    setDadosIndex((i) => i + 1);
+  }
+
+  function backDados() {
+    setError(null);
+    if (dadosIndex <= 0) return;
+    setDadosIndex((i) => i - 1);
   }
 
   async function ensureAccount() {
@@ -386,127 +475,172 @@ function InscreverInner() {
           ))}
         </ol>
 
-        {step === "dados" ? (
-          <GlassPanel className="mt-6 !rounded-2xl p-5 md:p-7">
-            <h2 className="font-display text-3xl text-white">Dados do piloto</h2>
-            <p className="mt-2 text-sm text-silver">
-              {needsAccount
-                ? "Preencha tudo aqui — criamos sua conta DR ao finalizar a inscrição."
-                : "Preencha com atenção — usamos esses dados no check-in da prova."}
-            </p>
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <Field label="Nome completo">
-                <input
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  className={inputClass}
-                  required
-                />
-              </Field>
-              <Field label="Nome de guerra" hint="Como quer ser chamado no grid">
-                <input
-                  value={callsign}
-                  onChange={(e) => setCallsign(e.target.value)}
-                  placeholder="Ex.: Dotti"
-                  className={inputClass}
-                  required
-                />
-              </Field>
-              <Field label="CPF">
-                <input
-                  value={cpf}
-                  onChange={(e) => setCpf(maskCPF(e.target.value))}
-                  inputMode="numeric"
-                  placeholder="000.000.000-00"
-                  className={inputClass}
-                  required
-                />
-              </Field>
-              <Field label="Telefone / WhatsApp">
-                <input
-                  value={phone}
-                  onChange={(e) => setPhone(maskPhone(e.target.value))}
-                  inputMode="tel"
-                  placeholder="(11) 99999-9999"
-                  className={inputClass}
-                  required
-                />
-              </Field>
-              <Field label="E-mail">
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className={inputClass}
-                  required
-                  disabled={!!user}
-                />
-              </Field>
-              <Field label="Instagram">
-                <input
-                  value={instagram}
-                  onChange={(e) => setInstagram(e.target.value)}
-                  placeholder="@seuusuario"
-                  className={inputClass}
-                  required
-                />
-              </Field>
-              <Field label="Peso corporal (kg)" hint="Mínimo 60 kg">
-                <input
-                  value={weight}
-                  onChange={(e) => setWeight(e.target.value.replace(/[^\d.,]/g, ""))}
-                  inputMode="decimal"
-                  placeholder="60"
-                  className={inputClass}
-                  required
-                />
-              </Field>
-              {needsAccount ? (
-                <>
-                  <Field
-                    label="Senha"
-                    hint="Nova conta: mín. 8. Se o e-mail já existe, use a senha da conta."
-                  >
-                    <input
-                      type="password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className={inputClass}
-                      required
-                      autoComplete="current-password"
-                    />
-                  </Field>
-                  <Field label="Confirmar senha">
-                    <input
-                      type="password"
-                      value={password2}
-                      onChange={(e) => setPassword2(e.target.value)}
-                      className={inputClass}
-                      required
-                      autoComplete="current-password"
-                    />
-                  </Field>
-                </>
-              ) : null}
-            </div>
-            {needsAccount ? (
-              <p className="mt-4 text-sm text-silver">
-                Já tem conta?{" "}
-                <a
-                  href={`/entrar?next=${encodeURIComponent(nextPath)}`}
-                  className="font-semibold text-lime hover:brightness-110"
-                >
-                  Entrar
-                </a>{" "}
-                e continue a inscrição.
+        {step === "dados" && currentDados ? (
+          <GlassPanel className="mt-6 !rounded-2xl p-5 md:p-8">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-lime">
+                Dados do piloto
               </p>
-            ) : null}
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Button onClick={goAgenda}>Continuar · escolher horário</Button>
-              <Button href={bsakStageHref(stage.uf)} variant="ghost">
-                Voltar
-              </Button>
+              <p className="text-xs text-silver">
+                {dadosIndex + 1} / {dadosSteps.length}
+              </p>
             </div>
+
+            <div className="mt-4 flex gap-1.5">
+              {dadosSteps.map((item, i) => (
+                <div
+                  key={item.key}
+                  className={`h-1 flex-1 rounded-full ${
+                    i <= dadosIndex ? "bg-lime" : "bg-white/15"
+                  }`}
+                />
+              ))}
+            </div>
+
+            <form
+              className="mt-8"
+              onSubmit={(e) => {
+                e.preventDefault();
+                advanceDados();
+              }}
+            >
+              <h2 className="font-display text-3xl text-white md:text-5xl">
+                {currentDados.title}
+              </h2>
+              {currentDados.hint ? (
+                <p className="mt-3 text-sm text-silver">{currentDados.hint}</p>
+              ) : null}
+
+              <div className="mt-8 max-w-xl">
+                {currentDados.key === "fullName" ? (
+                  <input
+                    autoFocus
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    className={inputClass}
+                    placeholder="Nome e sobrenome"
+                    required
+                  />
+                ) : null}
+                {currentDados.key === "callsign" ? (
+                  <input
+                    autoFocus
+                    value={callsign}
+                    onChange={(e) => setCallsign(e.target.value)}
+                    className={inputClass}
+                    placeholder="Ex.: Dotti"
+                    required
+                  />
+                ) : null}
+                {currentDados.key === "cpf" ? (
+                  <input
+                    autoFocus
+                    value={cpf}
+                    onChange={(e) => setCpf(maskCPF(e.target.value))}
+                    inputMode="numeric"
+                    placeholder="000.000.000-00"
+                    className={inputClass}
+                    required
+                  />
+                ) : null}
+                {currentDados.key === "phone" ? (
+                  <input
+                    autoFocus
+                    value={phone}
+                    onChange={(e) => setPhone(maskPhone(e.target.value))}
+                    inputMode="tel"
+                    placeholder="(11) 99999-9999"
+                    className={inputClass}
+                    required
+                  />
+                ) : null}
+                {currentDados.key === "email" ? (
+                  <input
+                    autoFocus
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className={inputClass}
+                    placeholder="seu@email.com"
+                    required
+                    disabled={!!user}
+                  />
+                ) : null}
+                {currentDados.key === "instagram" ? (
+                  <input
+                    autoFocus
+                    value={instagram}
+                    onChange={(e) => setInstagram(e.target.value)}
+                    placeholder="@seuusuario"
+                    className={inputClass}
+                    required
+                  />
+                ) : null}
+                {currentDados.key === "weight" ? (
+                  <input
+                    autoFocus
+                    value={weight}
+                    onChange={(e) => setWeight(e.target.value.replace(/[^\d.,]/g, ""))}
+                    inputMode="decimal"
+                    placeholder="60"
+                    className={inputClass}
+                    required
+                  />
+                ) : null}
+                {currentDados.key === "password" ? (
+                  <input
+                    autoFocus
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className={inputClass}
+                    required
+                    autoComplete="current-password"
+                  />
+                ) : null}
+                {currentDados.key === "password2" ? (
+                  <input
+                    autoFocus
+                    type="password"
+                    value={password2}
+                    onChange={(e) => setPassword2(e.target.value)}
+                    className={inputClass}
+                    required
+                    autoComplete="current-password"
+                  />
+                ) : null}
+              </div>
+
+              {needsAccount && currentDados.key === "email" ? (
+                <p className="mt-4 text-sm text-silver">
+                  Já tem conta?{" "}
+                  <a
+                    href={`/entrar?next=${encodeURIComponent(nextPath)}`}
+                    className="font-semibold text-lime hover:brightness-110"
+                  >
+                    Entrar
+                  </a>{" "}
+                  e continue a inscrição.
+                </p>
+              ) : null}
+
+              <div className="mt-10 flex flex-wrap gap-3">
+                <Button type="submit">
+                  {dadosIndex >= dadosSteps.length - 1
+                    ? "Continuar · escolher horário"
+                    : "Próximo"}
+                </Button>
+                {dadosIndex > 0 ? (
+                  <Button type="button" variant="ghost" onClick={backDados}>
+                    Voltar
+                  </Button>
+                ) : (
+                  <Button href={bsakStageHref(stage.uf)} variant="ghost">
+                    Voltar
+                  </Button>
+                )}
+              </div>
+            </form>
           </GlassPanel>
         ) : null}
 
@@ -647,14 +781,27 @@ function InscreverInner() {
                   <Button onClick={goPagar} disabled>
                     Continuar · pagar {formatBRL(feeCents / 100)}
                   </Button>
-                  <Button variant="ghost" onClick={() => setStep("dados")}>
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setDadosIndex(Math.max(0, dadosSteps.length - 1));
+                      setStep("dados");
+                    }}
+                  >
                     Voltar
                   </Button>
                 </div>
               )}
 
               {selectedDateKey && selectedSlot ? (
-                <Button variant="ghost" className="mt-3" onClick={() => setStep("dados")}>
+                <Button
+                  variant="ghost"
+                  className="mt-3"
+                  onClick={() => {
+                    setDadosIndex(Math.max(0, dadosSteps.length - 1));
+                    setStep("dados");
+                  }}
+                >
                   Voltar
                 </Button>
               ) : null}
