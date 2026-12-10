@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import QRCode from "qrcode";
@@ -19,8 +19,10 @@ import { GlassShell } from "@/components/layout/GlassShell";
 import {
   bsak,
   bsakEventSlug,
+  bsakGridHref,
   bsakStageHref,
   formatBRL,
+  formatSlotRange,
   getBsakStageByUf,
 } from "@/lib/bsak";
 
@@ -35,6 +37,7 @@ export default function BsakInscreverPage() {
 }
 
 function InscreverInner() {
+  const router = useRouter();
   const search = useSearchParams();
   const uf = (search.get("uf") || "").toUpperCase();
   const stage = getBsakStageByUf(uf);
@@ -229,7 +232,7 @@ function InscreverInner() {
       });
       if (held.payment_status === "paid") {
         setPendingReg(held);
-        setDone(true);
+        router.push(bsakGridHref(held.id));
         return;
       }
       setPendingReg(held);
@@ -273,6 +276,7 @@ function InscreverInner() {
       }
       setPendingReg(confirmed);
       setDone(true);
+      router.push(bsakGridHref(confirmed.id));
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Falha no pagamento.";
       setError(mapPayError(msg));
@@ -312,32 +316,11 @@ function InscreverInner() {
     return <div className="px-6 py-28 text-center text-silver">Carregando inscrição…</div>;
   }
 
-  if (done && pendingReg?.payment_status === "paid" && selectedSlot && selectedDateKey) {
+  if (done && pendingReg?.payment_status === "paid") {
     return (
-      <GlassShell bg={bsak.banner}>
-        <GlassPanel className="mx-auto max-w-lg !rounded-2xl p-7 text-center">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-lime">
-            Inscrição confirmada
-          </p>
-          <h1 className="mt-2 font-display text-4xl text-white">Você está no grid</h1>
-          <p className="mt-3 text-silver">
-            {stage.stage} ({stage.uf})
-          </p>
-          <p className="mt-4 font-display text-2xl text-lime">
-            {format(parseISO(selectedDateKey), "dd MMM yyyy", { locale: ptBR })} ·{" "}
-            {selectedSlot.label}
-          </p>
-          <p className="mt-2 text-sm text-silver">
-            {fullName} · @{instagram.replace(/^@/, "")} · {Number(weight.replace(",", "."))} kg
-          </p>
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Button href="/app">Minha inscrição</Button>
-            <Button href={bsakStageHref(stage.uf)} variant="ghost">
-              Ver etapa
-            </Button>
-          </div>
-        </GlassPanel>
-      </GlassShell>
+      <div className="px-6 py-28 text-center text-silver">
+        Inscrição confirmada — abrindo seu grid…
+      </div>
     );
   }
 
@@ -349,7 +332,7 @@ function InscreverInner() {
         </p>
         <h1 className="mt-2 font-display text-4xl text-white md:text-5xl">{stage.stage}</h1>
         <p className="mt-2 text-sm text-silver">
-          Taxa {formatBRL(feeCents / 100)} · reserve seu horário das 09h às 20h
+          Taxa {formatBRL(feeCents / 100)} · turnos de 20 min · 09h às 20h
         </p>
 
         <ol className="mt-6 flex flex-wrap gap-2">
@@ -552,7 +535,7 @@ function InscreverInner() {
             <GlassPanel className="!rounded-2xl p-5 md:p-7">
               <h2 className="font-display text-3xl text-white md:text-4xl">Horário</h2>
               <p className="mt-2 text-sm text-silver">
-                Kartódromo 09h–20h · 1 hora por piloto. Ocupados não aparecem.
+                Kartódromo 09h–20h · cada turno dura 20 minutos. Ocupados não aparecem.
               </p>
 
               {!selectedDateKey ? (
@@ -569,7 +552,7 @@ function InscreverInner() {
                 <div className="mt-6 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
                   {slots.map((slot) => {
                     const active = selectedSlot?.id === slot.id;
-                    const endHour = String(Number(slot.label.slice(0, 2)) + 1).padStart(2, "0");
+                    const range = formatSlotRange(slot.starts_at, slot.ends_at);
                     return (
                       <button
                         key={slot.id}
@@ -586,7 +569,7 @@ function InscreverInner() {
                       >
                         <p className="font-display text-xl">{slot.label}</p>
                         <p className={`text-[10px] ${active ? "text-racing/70" : "text-silver"}`}>
-                          até {endHour}:00
+                          {range}
                         </p>
                       </button>
                     );
@@ -604,8 +587,7 @@ function InscreverInner() {
                       {format(parseISO(selectedDateKey), "EEEE, dd MMM yyyy", { locale: ptBR })}
                     </p>
                     <p className="text-lime">
-                      {selectedSlot.label} –{" "}
-                      {String(Number(selectedSlot.label.slice(0, 2)) + 1).padStart(2, "0")}:00
+                      {formatSlotRange(selectedSlot.starts_at, selectedSlot.ends_at)}
                     </p>
                   </div>
                   <Button

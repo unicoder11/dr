@@ -474,6 +474,10 @@ export const api = {
     ),
   myTournamentRegistrations: () =>
     request<TournamentRegistration[]>("/api/v1/me/tournament-registrations"),
+  myTournamentRegistration: (id: string) =>
+    request<TournamentRegistration>(
+      `/api/v1/me/tournament-registrations/${encodeURIComponent(id)}`,
+    ),
   adminTournamentRegistrations: (params?: {
     uf?: string;
     status?: string;

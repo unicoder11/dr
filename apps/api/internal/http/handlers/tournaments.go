@@ -167,6 +167,25 @@ func (h TournamentsHandler) ListMine(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, list)
 }
 
+func (h TournamentsHandler) GetMine(w http.ResponseWriter, r *http.Request) {
+	actor, ok := h.actor(r)
+	if !ok {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
+	id, err := uuid.Parse(strings.TrimSpace(r.PathValue("id")))
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_id"})
+		return
+	}
+	reg, err := h.Svc.GetMine(r.Context(), actor.ID, id)
+	if err != nil {
+		mapTournamentErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, reg)
+}
+
 func (h TournamentsHandler) AdminSummary(w http.ResponseWriter, r *http.Request) {
 	series := strings.TrimSpace(r.URL.Query().Get("series"))
 	summary, err := h.Svc.AdminSummary(r.Context(), series)

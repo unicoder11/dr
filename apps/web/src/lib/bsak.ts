@@ -333,6 +333,25 @@ export function bsakInscreverHref(uf: string) {
   return `/torneios/bsak/inscrever?uf=${uf.trim().toUpperCase()}`;
 }
 
+export function bsakGridHref(registrationId: string) {
+  return `/torneios/bsak/grid/${encodeURIComponent(registrationId)}`;
+}
+
+/** Formata intervalo de turno no fuso de São Paulo (ex.: 09:00–09:20). */
+export function formatSlotRange(startsAt?: string, endsAt?: string) {
+  if (!startsAt) return "—";
+  const opts: Intl.DateTimeFormatOptions = {
+    timeZone: "America/Sao_Paulo",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  };
+  const start = new Date(startsAt).toLocaleTimeString("pt-BR", opts);
+  if (!endsAt) return start;
+  const end = new Date(endsAt).toLocaleTimeString("pt-BR", opts);
+  return `${start}–${end}`;
+}
+
 export function qualifierPrizeForUf(uf: string) {
   return bsak.qualifierPrizes.find((q) => q.stage === uf.trim().toUpperCase());
 }

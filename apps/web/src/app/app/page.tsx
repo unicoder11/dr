@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { api, type TournamentRegistration } from "@/lib/api";
-import { bsak, bsakStageHref, formatBRL } from "@/lib/bsak";
+import { bsak, bsakGridHref, bsakInscreverHref, bsakStageHref, formatBRL } from "@/lib/bsak";
 
 export default function AppHubPage() {
   const { user, loading, logout } = useAuth();
@@ -80,7 +80,7 @@ export default function AppHubPage() {
                 <div className="text-right">
                   <p className="text-sm font-semibold text-amber-300">aguardando pagamento</p>
                   <Link
-                    href={`/torneios/bsak/inscrever?uf=${r.event_uf || ""}`}
+                    href={bsakInscreverHref(r.event_uf || "")}
                     className="text-xs text-silver hover:text-lime"
                   >
                     Continuar pagamento →
@@ -125,6 +125,12 @@ export default function AppHubPage() {
                 </div>
                 <div className="text-right">
                   <p className="text-sm font-semibold text-lime">confirmada · paga</p>
+                  <Link
+                    href={bsakGridHref(r.id)}
+                    className="block text-xs text-silver hover:text-lime"
+                  >
+                    Acompanhar grid →
+                  </Link>
                   <Link
                     href={bsakStageHref(r.event_uf || "")}
                     className="text-xs text-silver hover:text-lime"

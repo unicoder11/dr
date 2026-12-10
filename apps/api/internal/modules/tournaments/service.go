@@ -263,7 +263,7 @@ func (s *Service) ListAvailability(ctx context.Context, idOrSlugOrUF, date strin
 			return nil, err
 		}
 		local := t.StartsAt.In(loc)
-		t.Label = fmt.Sprintf("%02d:00", local.Hour())
+		t.Label = fmt.Sprintf("%02d:%02d", local.Hour(), local.Minute())
 		out = append(out, t)
 	}
 	return out, rows.Err()
@@ -564,6 +564,46 @@ func (s *Service) ListMine(ctx context.Context, userID uuid.UUID) ([]Registratio
 	}
 	defer rows.Close()
 	return scanRegistrations(rows, false)
+}
+
+func (s *Service) GetMine(ctx context.Context, userID, registrationID uuid.UUID) (Registration, error) {
+	if s.db == nil {
+		return Registration{}, ErrNotFound
+	}
+	row := s.db.QueryRow(ctx, `
+		SELECT r.id, r.event_id, r.user_id, r.fee_cents, r.currency, r.method, r.payment_status,
+		       r.provider_payment_id, r.created_at, r.paid_at,
+		       COALESCE(r.full_name,''), COALESCE(r.cpf,''), COALESCE(r.phone,''), COALESCE(r.email,''),
+		       COALESCE(r.instagram,''), r.weight_kg, r.time_slot_id,
+		       ts.starts_at, ts.ends_at,
+		       e.slug, e.uf, e.stage_name, e.dates_label
+		FROM tournament_registrations r
+		JOIN tournament_events e ON e.id = r.event_id
+		LEFT JOIN tournament_time_slots ts ON ts.id = r.time_slot_id
+		WHERE r.id = $1 AND r.user_id = $2
+	`, registrationID, userID)
+	var r Registration
+	var weight *float64
+	var slotID *uuid.UUID
+	var starts, ends *time.Time
+	err := row.Scan(
+		&r.ID, &r.EventID, &r.UserID, &r.FeeCents, &r.Currency, &r.Method, &r.PaymentStatus,
+		&r.ProviderPaymentID, &r.CreatedAt, &r.PaidAt,
+		&r.FullName, &r.CPF, &r.Phone, &r.Email, &r.Instagram, &weight, &slotID,
+		&starts, &ends,
+		&r.EventSlug, &r.EventUF, &r.EventStageName, &r.EventDatesLabel,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Registration{}, ErrNotFound
+	}
+	if err != nil {
+		return Registration{}, err
+	}
+	r.WeightKG = weight
+	r.TimeSlotID = slotID
+	r.SlotStartsAt = starts
+	r.SlotEndsAt = ends
+	return r, nil
 }
 
 type AdminStageStat struct {
