@@ -48,15 +48,45 @@ function calcRemain(targetIso?: string, endIso?: string, nowMs = Date.now()): Re
   return { totalMs: 0, days: 0, hours: 0, minutes: 0, seconds: 0, started: true, finished: true };
 }
 
+const PREVIEW_REG: TournamentRegistration = {
+  id: "preview",
+  event_id: "preview-event",
+  user_id: "preview-user",
+  fee_cents: bsak.entryFeeCents,
+  currency: "BRL",
+  method: "pix",
+  payment_status: "paid",
+  created_at: new Date().toISOString(),
+  paid_at: new Date().toISOString(),
+  full_name: "Nicolas Dotti",
+  callsign: "Dotti",
+  cpf: "00000000000",
+  phone: "11999999999",
+  email: "piloto@desafiosreais.com",
+  instagram: "dotti",
+  weight_kg: 75,
+  slot_starts_at: new Date(Date.now() + 1000 * 60 * 60 * 24 * 47 + 1000 * 60 * 60 * 9).toISOString(),
+  slot_ends_at: new Date(Date.now() + 1000 * 60 * 60 * 24 * 47 + 1000 * 60 * 60 * 9 + 1000 * 60 * 20).toISOString(),
+  event_slug: "bsak-2026-am",
+  event_uf: "AM",
+  event_stage_name: "Amazonas",
+  event_dates_label: "15–18 e 22–24 FEV",
+};
+
 export default function BsakGridPage() {
   const params = useParams<{ id: string }>();
   const id = params?.id || "";
+  const isPreview = id === "preview";
   const { user, loading: authLoading } = useAuth();
-  const [reg, setReg] = useState<TournamentRegistration | null>(null);
+  const [reg, setReg] = useState<TournamentRegistration | null>(isPreview ? PREVIEW_REG : null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
+    if (isPreview) {
+      setReg(PREVIEW_REG);
+      return;
+    }
     if (authLoading) return;
     if (!user) return;
     if (!id) return;
@@ -64,7 +94,7 @@ export default function BsakGridPage() {
       .myTournamentRegistration(id)
       .then(setReg)
       .catch((e) => setError(e instanceof Error ? e.message : "erro"));
-  }, [authLoading, user, id]);
+  }, [authLoading, user, id, isPreview]);
 
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 1000);
@@ -76,20 +106,22 @@ export default function BsakGridPage() {
     [reg?.slot_starts_at, reg?.slot_ends_at, now],
   );
 
-  const progress = useMemo(() => {
+  // Remaining wait: full right after signup, empties as the slot approaches.
+  const remainingPct = useMemo(() => {
     if (!reg?.created_at || !reg.slot_starts_at) return 0;
     const created = new Date(reg.created_at).getTime();
     const start = new Date(reg.slot_starts_at).getTime();
-    if (start <= created) return 100;
-    const pct = ((now - created) / (start - created)) * 100;
+    if (now >= start) return 0;
+    if (start <= created) return 0;
+    const pct = ((start - now) / (start - created)) * 100;
     return Math.max(0, Math.min(100, pct));
   }, [reg?.created_at, reg?.slot_starts_at, now]);
 
-  if (authLoading) {
+  if (!isPreview && authLoading) {
     return <div className="px-6 py-28 text-center text-silver">Carregando grid…</div>;
   }
 
-  if (!user) {
+  if (!isPreview && !user) {
     return (
       <GlassShell bg={bsak.banner}>
         <GlassPanel className="mx-auto max-w-lg !rounded-2xl p-7 text-center">
@@ -141,11 +173,11 @@ export default function BsakGridPage() {
             {paid ? "Você está no grid" : "Reserva pendente"}
           </p>
           <h1 className="relative mt-3 font-display text-5xl leading-none text-white md:text-7xl">
-            {reg.callsign || reg.full_name || user.display_name}
+            {reg.callsign || reg.full_name || user?.display_name || "Piloto"}
           </h1>
           <p className="relative mt-3 text-lg text-silver">
             {reg.full_name ? `${reg.full_name} · ` : ""}
-            @{String(reg.instagram || user.username || "").replace(/^@/, "")} ·{" "}
+            @{String(reg.instagram || user?.username || "").replace(/^@/, "")} ·{" "}
             {reg.event_stage_name} ({reg.event_uf})
           </p>
 
@@ -170,13 +202,13 @@ export default function BsakGridPage() {
                         : "Falta pouco para você acelerar."}
                   </p>
                 </div>
-                <p className="font-display text-2xl text-white">{Math.round(progress)}%</p>
+                <p className="font-display text-2xl text-white">{Math.round(remainingPct)}%</p>
               </div>
 
               <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/10">
                 <div
                   className="h-full rounded-full bg-lime transition-[width] duration-1000 ease-linear"
-                  style={{ width: `${progress}%` }}
+                  style={{ width: `${remainingPct}%` }}
                 />
               </div>
 
