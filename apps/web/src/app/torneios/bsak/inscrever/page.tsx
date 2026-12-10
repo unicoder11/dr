@@ -429,7 +429,7 @@ function InscreverInner() {
                   required
                 />
               </Field>
-              <Field label="Peso (kg)" hint="Mínimo 60 kg">
+              <Field label="Peso corporal (kg)" hint="Mínimo 60 kg">
                 <input
                   value={weight}
                   onChange={(e) => setWeight(e.target.value.replace(/[^\d.,]/g, ""))}
