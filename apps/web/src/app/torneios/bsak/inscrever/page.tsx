@@ -158,22 +158,26 @@ function InscreverInner() {
 
   async function ensureAccount() {
     if (user) return user;
+    const mail = email.trim().toLowerCase();
     const base =
       instagram
         .replace(/^@/, "")
         .toLowerCase()
         .replace(/[^a-z0-9_]/g, "")
         .slice(0, 18) ||
-      email
-        .split("@")[0]
-        .toLowerCase()
-        .replace(/[^a-z0-9_]/g, "")
-        .slice(0, 18) ||
+      mail.split("@")[0].toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 18) ||
       "piloto";
     let username = base;
+
+    async function loginExisting() {
+      const logged = await api.login({ email: mail, password });
+      setUser(logged);
+      return logged;
+    }
+
     try {
       const created = await api.register({
-        email: email.trim().toLowerCase(),
+        email: mail,
         password,
         username,
         display_name: fullName.trim(),
@@ -183,18 +187,38 @@ function InscreverInner() {
     } catch (e) {
       const msg = e instanceof Error ? e.message : "erro";
       if (msg === "email_taken") {
-        throw new Error("Este e-mail já tem conta. Entre e continue a inscrição.");
+        try {
+          return await loginExisting();
+        } catch {
+          throw new Error(
+            "Este e-mail já tem conta. Use a senha correta ou entre antes de continuar.",
+          );
+        }
       }
       if (msg === "username_taken") {
         username = `${base}${Math.floor(100 + Math.random() * 900)}`;
-        const created = await api.register({
-          email: email.trim().toLowerCase(),
-          password,
-          username,
-          display_name: fullName.trim(),
-        });
-        setUser(created);
-        return created;
+        try {
+          const created = await api.register({
+            email: mail,
+            password,
+            username,
+            display_name: fullName.trim(),
+          });
+          setUser(created);
+          return created;
+        } catch (e2) {
+          const msg2 = e2 instanceof Error ? e2.message : "erro";
+          if (msg2 === "email_taken") {
+            try {
+              return await loginExisting();
+            } catch {
+              throw new Error(
+                "Este e-mail já tem conta. Use a senha correta ou entre antes de continuar.",
+              );
+            }
+          }
+          throw e2 instanceof Error ? e2 : new Error("Não foi possível criar a conta.");
+        }
       }
       throw e instanceof Error ? e : new Error("Não foi possível criar a conta.");
     }
@@ -242,7 +266,10 @@ function InscreverInner() {
       const msg = e instanceof Error ? e.message : "Falha ao reservar horário.";
       setError(mapPayError(msg));
       if (msg === "slot_taken") setStep("agenda");
-      if (msg.includes("já tem conta")) setStep("dados");
+      // Stay on agenda unless they need to fix login/password on dados.
+      if (msg.includes("já tem conta") || msg.includes("senha correta")) {
+        setStep("dados");
+      }
     } finally {
       setBusy(false);
     }
@@ -424,14 +451,17 @@ function InscreverInner() {
               </Field>
               {needsAccount ? (
                 <>
-                  <Field label="Senha" hint="Mín. 8 caracteres">
+                  <Field
+                    label="Senha"
+                    hint="Nova conta: mín. 8. Se o e-mail já existe, use a senha da conta."
+                  >
                     <input
                       type="password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       className={inputClass}
                       required
-                      autoComplete="new-password"
+                      autoComplete="current-password"
                     />
                   </Field>
                   <Field label="Confirmar senha">
@@ -441,7 +471,7 @@ function InscreverInner() {
                       onChange={(e) => setPassword2(e.target.value)}
                       className={inputClass}
                       required
-                      autoComplete="new-password"
+                      autoComplete="current-password"
                     />
                   </Field>
                 </>
