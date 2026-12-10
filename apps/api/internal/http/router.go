@@ -113,6 +113,7 @@ func NewRouter(cfg config.Config, db *pgxpool.Pool) http.Handler {
 	mux.HandleFunc("GET /api/v1/tournaments/events", tourH.ListEvents)
 	mux.HandleFunc("GET /api/v1/tournaments/events/{idOrSlug}", tourH.GetEvent)
 	mux.HandleFunc("GET /api/v1/tournaments/events/{idOrSlug}/availability", tourH.Availability)
+	mux.HandleFunc("GET /api/v1/tournaments/events/{idOrSlug}/pulse", tourH.StagePulse)
 	mux.Handle("POST /api/v1/tournaments/events/{idOrSlug}/register-pay", middleware.RequireAuth(http.HandlerFunc(tourH.RegisterAndPay)))
 	mux.Handle("POST /api/v1/tournaments/registrations/{id}/confirm-pay", middleware.RequireAuth(http.HandlerFunc(tourH.ConfirmPay)))
 	mux.Handle("GET /api/v1/me/tournament-registrations", middleware.RequireAuth(http.HandlerFunc(tourH.ListMine)))

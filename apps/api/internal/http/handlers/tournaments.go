@@ -188,6 +188,15 @@ func (h TournamentsHandler) GetMine(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, reg)
 }
 
+func (h TournamentsHandler) StagePulse(w http.ResponseWriter, r *http.Request) {
+	pulse, err := h.Svc.StagePulse(r.Context(), r.PathValue("idOrSlug"))
+	if err != nil {
+		mapTournamentErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, pulse)
+}
+
 func (h TournamentsHandler) AdminSummary(w http.ResponseWriter, r *http.Request) {
 	series := strings.TrimSpace(r.URL.Query().Get("series"))
 	summary, err := h.Svc.AdminSummary(r.Context(), series)

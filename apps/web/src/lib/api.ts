@@ -434,6 +434,10 @@ export const api = {
     request<TournamentTimeSlot[]>(
       `/api/v1/tournaments/events/${encodeURIComponent(idOrSlug)}/availability?date=${encodeURIComponent(date)}`,
     ),
+  tournamentStagePulse: (idOrSlug: string) =>
+    request<TournamentStagePulse>(
+      `/api/v1/tournaments/events/${encodeURIComponent(idOrSlug)}/pulse`,
+    ),
   /** Creates a pending hold only — inscription is not confirmed until confirmTournamentPay. */
   registerTournamentPay: (
     idOrSlug: string,
@@ -865,6 +869,15 @@ export type TournamentRegistration = {
   user_email?: string;
   user_display_name?: string;
   username?: string;
+  grid_number?: number;
+};
+
+export type TournamentStagePulse = {
+  uf: string;
+  stage_name: string;
+  slug: string;
+  paid_count: number;
+  callsigns: string[];
 };
 
 export type TournamentAdminStageStat = {

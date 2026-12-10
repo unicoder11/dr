@@ -8,14 +8,20 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { GlassPanel } from "@/components/ui/Glass";
 import { GlassShell } from "@/components/layout/GlassShell";
-import { api, type TournamentRegistration } from "@/lib/api";
+import {
+  api,
+  type TournamentRegistration,
+  type TournamentStagePulse,
+} from "@/lib/api";
 import {
   bsak,
+  bsakEventSlug,
   bsakGridHref,
   bsakInscreverHref,
   bsakStageHref,
   formatBRL,
   formatSlotRange,
+  getBsakStageByUf,
 } from "@/lib/bsak";
 
 type Remain = {
@@ -27,6 +33,23 @@ type Remain = {
   started: boolean;
   finished: boolean;
 };
+
+type ChecklistKey =
+  | "docs"
+  | "weight"
+  | "helmet"
+  | "arrive"
+  | "briefing"
+  | "share";
+
+const CHECKLIST: { key: ChecklistKey; label: string }[] = [
+  { key: "docs", label: "Documento com foto e inscrição salva no celular" },
+  { key: "weight", label: "Peso corporal conferido (mín. 60 kg)" },
+  { key: "helmet", label: "Capacete e equipamento prontos" },
+  { key: "arrive", label: "Chegar 30 min antes do turno" },
+  { key: "briefing", label: "Ler regras da etapa e briefing" },
+  { key: "share", label: "Compartilhar sua vaga com a galera" },
+];
 
 function calcRemain(targetIso?: string, endIso?: string, nowMs = Date.now()): Remain {
   if (!targetIso) {
@@ -48,6 +71,73 @@ function calcRemain(targetIso?: string, endIso?: string, nowMs = Date.now()): Re
   return { totalMs: 0, days: 0, hours: 0, minutes: 0, seconds: 0, started: true, finished: true };
 }
 
+function padGrid(n: number) {
+  return String(Math.max(1, n)).padStart(3, "0");
+}
+
+function icsDate(d: Date) {
+  return d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+}
+
+function downloadICS(reg: TournamentRegistration) {
+  if (!reg.slot_starts_at) return;
+  const start = new Date(reg.slot_starts_at);
+  const end = reg.slot_ends_at
+    ? new Date(reg.slot_ends_at)
+    : new Date(start.getTime() + 20 * 60 * 1000);
+  const title = `BSAK ${reg.event_uf} · ${reg.callsign || reg.full_name || "Piloto"}`;
+  const desc = [
+    `Turno de classificatória BSAK — ${reg.event_stage_name}`,
+    `Nome de guerra: ${reg.callsign || "—"}`,
+    `Grid: #${padGrid(reg.grid_number || 1)}`,
+    `Link: ${typeof window !== "undefined" ? window.location.href : ""}`,
+  ].join("\\n");
+
+  const alarms = [
+    { minutes: 7 * 24 * 60, label: "D-7 BSAK" },
+    { minutes: 24 * 60, label: "D-1 BSAK" },
+    { minutes: 120, label: "2h antes do turno" },
+  ];
+
+  const alarmBlocks = alarms
+    .map(
+      (a) => `BEGIN:VALARM
+TRIGGER:-PT${a.minutes}M
+ACTION:DISPLAY
+DESCRIPTION:${a.label}
+END:VALARM`,
+    )
+    .join("\n");
+
+  const ics = `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Desafios Reais//BSAK//PT
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:bsak-${reg.id}@desafiosreais.com
+DTSTAMP:${icsDate(new Date())}
+DTSTART:${icsDate(start)}
+DTEND:${icsDate(end)}
+SUMMARY:${title}
+DESCRIPTION:${desc}
+LOCATION:Kartódromo · etapa ${reg.event_stage_name}
+STATUS:CONFIRMED
+${alarmBlocks}
+END:VEVENT
+END:VCALENDAR`;
+
+  const blob = new Blob([ics.replace(/\n/g, "\r\n")], {
+    type: "text/calendar;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `bsak-${reg.event_uf}-${reg.callsign || "piloto"}.ics`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 const PREVIEW_REG: TournamentRegistration = {
   id: "preview",
   event_id: "preview-event",
@@ -65,12 +155,36 @@ const PREVIEW_REG: TournamentRegistration = {
   email: "piloto@desafiosreais.com",
   instagram: "dotti",
   weight_kg: 75,
-  slot_starts_at: new Date(Date.now() + 1000 * 60 * 60 * 24 * 47 + 1000 * 60 * 60 * 9).toISOString(),
-  slot_ends_at: new Date(Date.now() + 1000 * 60 * 60 * 24 * 47 + 1000 * 60 * 60 * 9 + 1000 * 60 * 20).toISOString(),
+  slot_starts_at: new Date(
+    Date.now() + 1000 * 60 * 60 * 24 * 47 + 1000 * 60 * 60 * 9,
+  ).toISOString(),
+  slot_ends_at: new Date(
+    Date.now() + 1000 * 60 * 60 * 24 * 47 + 1000 * 60 * 60 * 9 + 1000 * 60 * 20,
+  ).toISOString(),
   event_slug: "bsak-2026-am",
   event_uf: "AM",
   event_stage_name: "Amazonas",
   event_dates_label: "15–18 e 22–24 FEV",
+  grid_number: 47,
+};
+
+const PREVIEW_PULSE: TournamentStagePulse = {
+  uf: "AM",
+  stage_name: "Amazonas",
+  slug: "bsak-2026-am",
+  paid_count: 48,
+  callsigns: [
+    "Dotti",
+    "Falcão",
+    "Raio",
+    "Shadow",
+    "Nitro",
+    "Apex",
+    "Furacão",
+    "Ghost",
+    "Volt",
+    "Lynx",
+  ],
 };
 
 export default function BsakGridPage() {
@@ -78,13 +192,29 @@ export default function BsakGridPage() {
   const id = params?.id || "";
   const isPreview = id === "preview";
   const { user, loading: authLoading } = useAuth();
-  const [reg, setReg] = useState<TournamentRegistration | null>(isPreview ? PREVIEW_REG : null);
+  const [reg, setReg] = useState<TournamentRegistration | null>(
+    isPreview ? PREVIEW_REG : null,
+  );
+  const [pulse, setPulse] = useState<TournamentStagePulse | null>(
+    isPreview ? PREVIEW_PULSE : null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [wow, setWow] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [checks, setChecks] = useState<Record<ChecklistKey, boolean>>({
+    docs: false,
+    weight: false,
+    helmet: false,
+    arrive: false,
+    briefing: false,
+    share: false,
+  });
 
   useEffect(() => {
     if (isPreview) {
       setReg(PREVIEW_REG);
+      setPulse(PREVIEW_PULSE);
       return;
     }
     if (authLoading) return;
@@ -92,7 +222,11 @@ export default function BsakGridPage() {
     if (!id) return;
     api
       .myTournamentRegistration(id)
-      .then(setReg)
+      .then((row) => {
+        setReg(row);
+        const key = row.event_slug || bsakEventSlug(row.event_uf || "");
+        return api.tournamentStagePulse(key).then(setPulse).catch(() => null);
+      })
       .catch((e) => setError(e instanceof Error ? e.message : "erro"));
   }, [authLoading, user, id, isPreview]);
 
@@ -101,21 +235,138 @@ export default function BsakGridPage() {
     return () => window.clearInterval(t);
   }, []);
 
+  useEffect(() => {
+    if (!reg || reg.payment_status !== "paid") return;
+    const key = `bsak-wow-${reg.id}`;
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+    setWow(true);
+    const t = window.setTimeout(() => setWow(false), 4200);
+    return () => window.clearTimeout(t);
+  }, [reg]);
+
+  useEffect(() => {
+    if (!reg) return;
+    try {
+      const raw = localStorage.getItem(`bsak-check-${reg.id}`);
+      if (!raw) return;
+      setChecks((prev) => ({ ...prev, ...JSON.parse(raw) }));
+    } catch {
+      /* ignore */
+    }
+  }, [reg]);
+
+  function toggleCheck(key: ChecklistKey) {
+    setChecks((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      if (reg) localStorage.setItem(`bsak-check-${reg.id}`, JSON.stringify(next));
+      return next;
+    });
+  }
+
   const remain = useMemo(
     () => calcRemain(reg?.slot_starts_at, reg?.slot_ends_at, now),
     [reg?.slot_starts_at, reg?.slot_ends_at, now],
   );
 
-  // Remaining wait: full right after signup, empties as the slot approaches.
   const remainingPct = useMemo(() => {
     if (!reg?.created_at || !reg.slot_starts_at) return 0;
     const created = new Date(reg.created_at).getTime();
     const start = new Date(reg.slot_starts_at).getTime();
     if (now >= start) return 0;
     if (start <= created) return 0;
-    const pct = ((start - now) / (start - created)) * 100;
-    return Math.max(0, Math.min(100, pct));
+    return Math.max(0, Math.min(100, ((start - now) / (start - created)) * 100));
   }, [reg?.created_at, reg?.slot_starts_at, now]);
+
+  const stageMeta = getBsakStageByUf(reg?.event_uf || "");
+  const entriesGoal = stageMeta?.entries ?? 0;
+  const paidCount = pulse?.paid_count ?? 0;
+  const fillPct =
+    entriesGoal > 0 ? Math.min(100, Math.round((paidCount / entriesGoal) * 100)) : 0;
+  const gridNo = padGrid(reg?.grid_number || (isPreview ? 47 : 1));
+  const checkDone = CHECKLIST.filter((c) => checks[c.key]).length;
+
+  const timeline = useMemo(() => {
+    if (!reg?.slot_starts_at) return [];
+    const start = new Date(reg.slot_starts_at).getTime();
+    const paidAt = reg.paid_at ? new Date(reg.paid_at).getTime() : new Date(reg.created_at).getTime();
+    return [
+      {
+        id: "paid",
+        title: "Inscrição paga",
+        at: paidAt,
+        done: reg.payment_status === "paid",
+        hint: "Vaga travada no grid",
+      },
+      {
+        id: "checkin",
+        title: "Check-in digital",
+        at: start - 7 * 86_400_000,
+        done: now >= start - 7 * 86_400_000,
+        hint: "D-7 · confirme dados e checklist",
+      },
+      {
+        id: "briefing",
+        title: "Briefing / regras",
+        at: start - 86_400_000,
+        done: now >= start - 86_400_000,
+        hint: "D-1 · leia o protocolo da etapa",
+      },
+      {
+        id: "race",
+        title: "Dia da prova · seu turno",
+        at: start,
+        done: now >= start,
+        hint: "20 minutos no asfalto",
+      },
+      {
+        id: "result",
+        title: "Resultado da etapa",
+        at: start + 6 * 3_600_000,
+        done: now >= start + 6 * 3_600_000,
+        hint: "Volta aqui para ver o resultado",
+      },
+    ];
+  }, [reg, now]);
+
+  async function shareGrid() {
+    if (!reg) return;
+    const text = [
+      `Estou no grid BSAK ${reg.event_uf}!`,
+      `Nome de guerra: ${reg.callsign || reg.full_name}`,
+      `Piloto #${gridNo} · ${formatSlotRange(reg.slot_starts_at, reg.slot_ends_at)}`,
+      typeof window !== "undefined" ? window.location.href : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "BSAK · estou no grid", text });
+      } else {
+        await navigator.clipboard.writeText(text);
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1600);
+      }
+      setChecks((prev) => {
+        const next = { ...prev, share: true };
+        localStorage.setItem(`bsak-check-${reg.id}`, JSON.stringify(next));
+        return next;
+      });
+    } catch {
+      try {
+        await navigator.clipboard.writeText(text);
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1600);
+        setChecks((prev) => {
+          const next = { ...prev, share: true };
+          localStorage.setItem(`bsak-check-${reg.id}`, JSON.stringify(next));
+          return next;
+        });
+      } catch {
+        /* ignore */
+      }
+    }
+  }
 
   if (!isPreview && authLoading) {
     return <div className="px-6 py-28 text-center text-silver">Carregando grid…</div>;
@@ -140,7 +391,9 @@ export default function BsakGridPage() {
       <GlassShell bg={bsak.banner}>
         <GlassPanel className="mx-auto max-w-lg !rounded-2xl p-7 text-center">
           <h1 className="font-display text-4xl text-white">Inscrição não encontrada</h1>
-          <p className="mt-3 text-silver">{error === "not_found" ? "Essa vaga não está na sua conta." : error}</p>
+          <p className="mt-3 text-silver">
+            {error === "not_found" ? "Essa vaga não está na sua conta." : error}
+          </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Button href="/app">Minha área</Button>
             <Button href="/torneios/bsak#agenda" variant="ghost">
@@ -161,25 +414,55 @@ export default function BsakGridPage() {
     ? format(new Date(reg.slot_starts_at), "EEEE, dd 'de' MMMM", { locale: ptBR })
     : reg.event_dates_label;
   const slotRange = formatSlotRange(reg.slot_starts_at, reg.slot_ends_at);
+  const waText = encodeURIComponent(
+    `Lembrete BSAK ${reg.event_uf}: sou ${reg.callsign || reg.full_name}, grid #${gridNo}, turno ${slotRange}. ${typeof window !== "undefined" ? window.location.href : ""}`,
+  );
+  const mailSubject = encodeURIComponent(`BSAK ${reg.event_uf} · grid #${gridNo}`);
+  const mailBody = encodeURIComponent(
+    `Sua vaga no asfalto está travada.\n\nPiloto: ${reg.callsign || reg.full_name}\nEtapa: ${reg.event_stage_name}\nTurno: ${slotDay} · ${slotRange}\nLink: ${typeof window !== "undefined" ? window.location.href : ""}`,
+  );
 
   return (
     <GlassShell bg={bsak.banner}>
+      {wow ? (
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-racing/70 backdrop-blur-sm">
+          <div className="animate-pulse text-center">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.4em] text-lime">
+              Luzes apagadas
+            </p>
+            <p className="mt-3 font-display text-6xl text-white md:text-8xl">GRID LOCKED</p>
+            <p className="mt-4 font-display text-3xl text-lime">#{gridNo}</p>
+          </div>
+        </div>
+      ) : null}
+
       <div className="mx-auto max-w-3xl pb-16">
         <div className="relative overflow-hidden rounded-[2rem] border border-lime/35 bg-gradient-to-br from-lime/20 via-black/50 to-racing/80 p-6 shadow-[0_0_80px_rgba(184,255,60,0.18)] md:p-10">
           <div className="pointer-events-none absolute -right-10 -top-10 h-56 w-56 rounded-full bg-lime/25 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-16 left-10 h-48 w-48 rounded-full bg-white/10 blur-3xl" />
 
-          <p className="relative text-[11px] font-semibold uppercase tracking-[0.35em] text-lime">
-            {paid ? "Você está no grid" : "Reserva pendente"}
-          </p>
-          <h1 className="relative mt-3 font-display text-5xl leading-none text-white md:text-7xl">
-            {reg.callsign || reg.full_name || user?.display_name || "Piloto"}
-          </h1>
-          <p className="relative mt-3 text-lg text-silver">
-            {reg.full_name ? `${reg.full_name} · ` : ""}
-            @{String(reg.instagram || user?.username || "").replace(/^@/, "")} ·{" "}
-            {reg.event_stage_name} ({reg.event_uf})
-          </p>
+          <div className="relative flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.35em] text-lime">
+                {paid ? "Sua vaga no asfalto está travada" : "Reserva pendente"}
+              </p>
+              <h1 className="mt-3 font-display text-5xl leading-none text-white md:text-7xl">
+                {reg.callsign || reg.full_name || user?.display_name || "Piloto"}
+              </h1>
+              <p className="mt-3 text-lg text-silver">
+                {reg.full_name ? `${reg.full_name} · ` : ""}@{String(reg.instagram || user?.username || "").replace(/^@/, "")} ·{" "}
+                {reg.event_stage_name} ({reg.event_uf})
+              </p>
+            </div>
+            {paid ? (
+              <div className="rounded-2xl border border-lime/40 bg-black/40 px-5 py-4 text-center">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-silver">
+                  Número no grid
+                </p>
+                <p className="mt-1 font-display text-5xl text-lime">#{gridNo}</p>
+              </div>
+            ) : null}
+          </div>
 
           <div className="relative mt-8 grid gap-3 sm:grid-cols-3">
             <Meta label="Etapa" value={`${reg.event_uf} · ${reg.event_stage_name}`} />
@@ -199,7 +482,7 @@ export default function BsakGridPage() {
                       ? "Seu turno já passou — boa prova."
                       : remain.started
                         ? "É agora. Seu turno está rolando."
-                        : "Falta pouco para você acelerar."}
+                        : "A barra começa cheia e esvazia até a largada."}
                   </p>
                 </div>
                 <p className="font-display text-2xl text-white">{Math.round(remainingPct)}%</p>
@@ -226,22 +509,208 @@ export default function BsakGridPage() {
                   </p>
                 </div>
               )}
+
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Button onClick={() => void shareGrid()}>
+                  {copied ? "Copiado!" : "Compartilhar vaga"}
+                </Button>
+                <Button variant="ghost" onClick={() => downloadICS(reg)}>
+                  Salvar no calendário
+                </Button>
+              </div>
             </div>
           ) : (
             <div className="relative mt-8 rounded-2xl border border-amber-300/40 bg-amber-400/10 px-5 py-5">
               <p className="font-display text-2xl text-amber-200">Aguardando pagamento</p>
               <p className="mt-2 text-sm text-silver">
-                Sua vaga ainda não está confirmada. Finalize o Pix ou cartão para entrar no grid.
+                Finalize o Pix ou cartão para travar a vaga e entrar no grid.
               </p>
-              <Button
-                href={bsakInscreverHref(reg.event_uf || "")}
-                className="mt-4"
-              >
+              <Button href={bsakInscreverHref(reg.event_uf || "")} className="mt-4">
                 Continuar pagamento
               </Button>
             </div>
           )}
         </div>
+
+        {paid ? (
+          <>
+            <section className="mt-5 grid gap-4 md:grid-cols-2">
+              <GlassPanel className="!rounded-2xl p-5">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-lime">
+                  Clima da etapa
+                </p>
+                <p className="mt-3 font-display text-4xl text-white">
+                  {paidCount}
+                  <span className="text-xl text-silver">
+                    {entriesGoal ? ` / ${entriesGoal}` : ""}
+                  </span>
+                </p>
+                <p className="mt-1 text-sm text-silver">pilotos confirmados em {reg.event_stage_name}</p>
+                <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/10">
+                  <div className="h-full rounded-full bg-lime" style={{ width: `${fillPct}%` }} />
+                </div>
+                <p className="mt-2 text-xs text-silver">{fillPct}% da meta da etapa</p>
+              </GlassPanel>
+
+              <GlassPanel className="!rounded-2xl p-5">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-lime">
+                  Card do piloto
+                </p>
+                <div className="mt-4 rounded-2xl border border-white/10 bg-gradient-to-br from-lime/25 to-black/60 p-5">
+                  <p className="text-[10px] uppercase tracking-[0.28em] text-lime">BSAK 2026</p>
+                  <p className="mt-2 font-display text-4xl text-white">
+                    {reg.callsign || "Piloto"}
+                  </p>
+                  <p className="mt-1 text-sm text-silver">
+                    #{gridNo} · {reg.event_uf} · {slotRange}
+                  </p>
+                  <p className="mt-4 text-xs text-silver">
+                    Taxa {formatBRL((reg.fee_cents || bsak.entryFeeCents) / 100)} · confirmada
+                  </p>
+                </div>
+              </GlassPanel>
+            </section>
+
+            <GlassPanel className="mt-5 !rounded-2xl p-5 md:p-6">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-lime">
+                Linha do tempo
+              </p>
+              <ol className="mt-5 space-y-4">
+                {timeline.map((item, i) => (
+                  <li key={item.id} className="flex gap-4">
+                    <div className="flex flex-col items-center">
+                      <div
+                        className={`h-3 w-3 rounded-full ${
+                          item.done ? "bg-lime" : "border border-white/30"
+                        }`}
+                      />
+                      {i < timeline.length - 1 ? (
+                        <div className="mt-1 w-px flex-1 bg-white/15" />
+                      ) : null}
+                    </div>
+                    <div className="pb-2">
+                      <p className={`font-display text-xl ${item.done ? "text-white" : "text-silver"}`}>
+                        {item.title}
+                      </p>
+                      <p className="text-xs text-silver">
+                        {format(new Date(item.at), "dd MMM yyyy · HH:mm", { locale: ptBR })} ·{" "}
+                        {item.hint}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </GlassPanel>
+
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              <GlassPanel className="!rounded-2xl p-5">
+                <div className="flex items-end justify-between gap-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-lime">
+                    Checklist do piloto
+                  </p>
+                  <p className="text-xs text-silver">
+                    {checkDone}/{CHECKLIST.length}
+                  </p>
+                </div>
+                <ul className="mt-4 space-y-3">
+                  {CHECKLIST.map((item) => (
+                    <li key={item.key}>
+                      <button
+                        type="button"
+                        onClick={() => toggleCheck(item.key)}
+                        className={`flex w-full items-start gap-3 rounded-xl border px-3 py-3 text-left text-sm transition ${
+                          checks[item.key]
+                            ? "border-lime/40 bg-lime/10 text-white"
+                            : "border-white/10 bg-black/25 text-silver hover:border-white/25"
+                        }`}
+                      >
+                        <span
+                          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-xs font-bold ${
+                            checks[item.key] ? "bg-lime text-racing" : "border border-white/25"
+                          }`}
+                        >
+                          {checks[item.key] ? "✓" : ""}
+                        </span>
+                        {item.label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </GlassPanel>
+
+              <GlassPanel className="!rounded-2xl p-5">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-lime">
+                  Lembretes
+                </p>
+                <p className="mt-2 text-sm text-silver">
+                  D-7, D-1 e 2h antes do turno. Salve no calendário ou mande para você no WhatsApp /
+                  e-mail.
+                </p>
+                <ul className="mt-4 space-y-2 text-sm text-silver">
+                  <li>· Check-in digital · 7 dias antes</li>
+                  <li>· Briefing · 1 dia antes</li>
+                  <li>· Aquecimento · 2 horas antes</li>
+                </ul>
+                <div className="mt-5 flex flex-wrap gap-2">
+                  <Button variant="ghost" onClick={() => downloadICS(reg)}>
+                    .ics com alarmes
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    href={`https://wa.me/?text=${waText}`}
+                  >
+                    WhatsApp
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    href={`mailto:${reg.email || ""}?subject=${mailSubject}&body=${mailBody}`}
+                  >
+                    E-mail
+                  </Button>
+                </div>
+              </GlassPanel>
+            </div>
+
+            <GlassPanel className="mt-5 !rounded-2xl p-5 md:p-6">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-lime">
+                Muro de nomes de guerra · {reg.event_uf}
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {(pulse?.callsigns?.length ? pulse.callsigns : [reg.callsign || "Você"]).map(
+                  (name) => {
+                    const mine =
+                      name.toLowerCase() === String(reg.callsign || "").toLowerCase();
+                    return (
+                      <span
+                        key={name}
+                        className={`rounded-full px-3 py-1.5 text-sm ${
+                          mine
+                            ? "bg-lime font-semibold text-racing"
+                            : "border border-white/15 text-silver"
+                        }`}
+                      >
+                        {name}
+                      </span>
+                    );
+                  },
+                )}
+              </div>
+            </GlassPanel>
+
+            <GlassPanel className="mt-5 !rounded-2xl p-5">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-lime">
+                Depois da prova
+              </p>
+              <p className="mt-3 font-display text-3xl text-white">
+                {remain.finished ? "Resultado em breve" : "Resultado aparece aqui"}
+              </p>
+              <p className="mt-2 text-sm text-silver">
+                Guarde este link. Após o seu turno, voltamos com classificação e foto da etapa no
+                mesmo lugar.
+              </p>
+            </GlassPanel>
+          </>
+        ) : null}
 
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           <GlassPanel className="!rounded-2xl p-5">
@@ -278,9 +747,6 @@ export default function BsakGridPage() {
             <p className="mt-2 text-sm text-silver">
               Taxa {formatBRL((reg.fee_cents || bsak.entryFeeCents) / 100)} ·{" "}
               {reg.method?.toUpperCase() || "—"}
-            </p>
-            <p className="mt-4 text-xs text-silver">
-              Guarde este link. Você pode acompanhar a contagem até o seu turno de 20 minutos.
             </p>
           </GlassPanel>
         </div>

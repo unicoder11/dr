@@ -110,6 +110,15 @@ type Registration struct {
 	UserEmail         string     `json:"user_email,omitempty"`
 	UserDisplayName   string     `json:"user_display_name,omitempty"`
 	Username          string     `json:"username,omitempty"`
+	GridNumber        int        `json:"grid_number,omitempty"`
+}
+
+type StagePulse struct {
+	UF         string   `json:"uf"`
+	StageName  string   `json:"stage_name"`
+	Slug       string   `json:"slug"`
+	PaidCount  int      `json:"paid_count"`
+	Callsigns  []string `json:"callsigns"`
 }
 
 func (s *Service) ListEvents(ctx context.Context, series string) ([]Event, error) {
@@ -607,7 +616,65 @@ func (s *Service) GetMine(ctx context.Context, userID, registrationID uuid.UUID)
 	r.TimeSlotID = slotID
 	r.SlotStartsAt = starts
 	r.SlotEndsAt = ends
+	if r.PaymentStatus == "paid" {
+		r.GridNumber = s.gridNumber(ctx, r.EventID, r.ID, r.PaidAt, r.CreatedAt)
+	}
 	return r, nil
+}
+
+func (s *Service) gridNumber(ctx context.Context, eventID, regID uuid.UUID, paidAt *time.Time, createdAt time.Time) int {
+	ref := createdAt
+	if paidAt != nil {
+		ref = *paidAt
+	}
+	var n int
+	err := s.db.QueryRow(ctx, `
+		SELECT COUNT(*)::int
+		FROM tournament_registrations
+		WHERE event_id = $1
+		  AND payment_status = 'paid'
+		  AND (
+		    COALESCE(paid_at, created_at) < $2
+		    OR (COALESCE(paid_at, created_at) = $2 AND id <= $3)
+		  )
+	`, eventID, ref, regID).Scan(&n)
+	if err != nil {
+		return 0
+	}
+	return n
+}
+
+func (s *Service) StagePulse(ctx context.Context, idOrSlugOrUF string) (StagePulse, error) {
+	ev, err := s.GetEvent(ctx, idOrSlugOrUF)
+	if err != nil {
+		return StagePulse{}, err
+	}
+	out := StagePulse{
+		UF:        ev.UF,
+		StageName: ev.StageName,
+		Slug:      ev.Slug,
+		PaidCount: ev.PaidCount,
+		Callsigns: []string{},
+	}
+	rows, err := s.db.Query(ctx, `
+		SELECT COALESCE(NULLIF(trim(callsign), ''), NULLIF(trim(full_name), ''), 'Piloto')
+		FROM tournament_registrations
+		WHERE event_id = $1 AND payment_status = 'paid'
+		ORDER BY COALESCE(paid_at, created_at) DESC
+		LIMIT 40
+	`, ev.ID)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return out, err
+		}
+		out.Callsigns = append(out.Callsigns, name)
+	}
+	return out, rows.Err()
 }
 
 type AdminStageStat struct {
