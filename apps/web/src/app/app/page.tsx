@@ -74,7 +74,7 @@ export default function AppHubPage() {
                     {r.event_uf} · {r.event_stage_name}
                   </p>
                   <p className="text-xs text-silver">
-                    Horário reservado — inscrição ainda não confirmada
+                    Pagamento pendente — finalize para travar a vaga
                   </p>
                 </div>
                 <div className="text-right">
@@ -98,48 +98,68 @@ export default function AppHubPage() {
           </p>
         ) : (
           <ul className="mt-5 space-y-3">
-            {paidRegs.map((r) => (
-              <li
-                key={r.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/30 px-4 py-3"
-              >
-                <div>
-                  <p className="font-display text-xl text-white">
-                    {r.event_uf} · {r.event_stage_name}
-                  </p>
-                  <p className="text-xs text-silver">
-                    {r.slot_starts_at
-                      ? new Date(r.slot_starts_at).toLocaleString("pt-BR", {
-                          timeZone: "America/Sao_Paulo",
-                          weekday: "short",
-                          day: "2-digit",
-                          month: "short",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })
-                      : r.event_dates_label}
-                  </p>
-                  {r.instagram ? (
-                    <p className="text-xs text-silver">@{r.instagram.replace(/^@/, "")}</p>
-                  ) : null}
-                </div>
-                <div className="text-right">
-                  <p className="text-sm font-semibold text-lime">confirmada · paga</p>
-                  <Link
-                    href={bsakGridHref(r.id)}
-                    className="block text-xs text-silver hover:text-lime"
-                  >
-                    Acompanhar grid →
-                  </Link>
-                  <Link
-                    href={bsakStageHref(r.event_uf || "")}
-                    className="text-xs text-silver hover:text-lime"
-                  >
-                    Ver etapa →
-                  </Link>
-                </div>
-              </li>
-            ))}
+            {paidRegs.map((r) => {
+              const incomplete = !r.profile_complete || !r.slot_starts_at;
+              return (
+                <li
+                  key={r.id}
+                  className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 ${
+                    incomplete
+                      ? "border-lime/40 bg-lime/10"
+                      : "border-white/10 bg-black/30"
+                  }`}
+                >
+                  <div>
+                    <p className="font-display text-xl text-white">
+                      {r.callsign ? `${r.callsign} · ` : ""}
+                      {r.event_uf} · {r.event_stage_name}
+                    </p>
+                    <p className="text-xs text-silver">
+                      {incomplete
+                        ? "Pago · falta completar dados e horário"
+                        : r.slot_starts_at
+                          ? new Date(r.slot_starts_at).toLocaleString("pt-BR", {
+                              timeZone: "America/Sao_Paulo",
+                              weekday: "short",
+                              day: "2-digit",
+                              month: "short",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })
+                          : r.event_dates_label}
+                    </p>
+                    {r.instagram ? (
+                      <p className="text-xs text-silver">
+                        @{r.instagram.replace(/^@/, "")}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="text-right">
+                    <p
+                      className={`text-sm font-semibold ${
+                        incomplete ? "text-lime" : "text-lime"
+                      }`}
+                    >
+                      {incomplete ? "completar inscrição" : "confirmada · paga"}
+                    </p>
+                    <Link
+                      href={bsakGridHref(r.id)}
+                      className="block text-xs text-silver hover:text-lime"
+                    >
+                      {incomplete ? "Completar agora →" : "Acompanhar grid →"}
+                    </Link>
+                    {!incomplete ? (
+                      <Link
+                        href={bsakStageHref(r.event_uf || "")}
+                        className="text-xs text-silver hover:text-lime"
+                      >
+                        Ver etapa →
+                      </Link>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

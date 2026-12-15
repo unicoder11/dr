@@ -8,6 +8,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { GlassPanel } from "@/components/ui/Glass";
 import { GlassShell } from "@/components/layout/GlassShell";
+import { CompleteProfilePanel } from "@/components/tournaments/CompleteProfilePanel";
 import {
   api,
   type TournamentRegistration,
@@ -166,6 +167,7 @@ const PREVIEW_REG: TournamentRegistration = {
   event_stage_name: "Amazonas",
   event_dates_label: "15–18 e 22–24 FEV",
   grid_number: 47,
+  profile_complete: true,
 };
 
 const PREVIEW_PULSE: TournamentStagePulse = {
@@ -236,7 +238,7 @@ export default function BsakGridPage() {
   }, []);
 
   useEffect(() => {
-    if (!reg || reg.payment_status !== "paid") return;
+    if (!reg || reg.payment_status !== "paid" || !reg.profile_complete) return;
     const key = `bsak-wow-${reg.id}`;
     if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, "1");
@@ -410,10 +412,16 @@ export default function BsakGridPage() {
   }
 
   const paid = reg.payment_status === "paid";
+  const profileComplete = Boolean(reg.profile_complete && reg.slot_starts_at);
+  const needsProfile = paid && !profileComplete;
   const slotDay = reg.slot_starts_at
     ? format(new Date(reg.slot_starts_at), "EEEE, dd 'de' MMMM", { locale: ptBR })
-    : reg.event_dates_label;
-  const slotRange = formatSlotRange(reg.slot_starts_at, reg.slot_ends_at);
+    : needsProfile
+      ? "Escolha o dia"
+      : reg.event_dates_label;
+  const slotRange = needsProfile
+    ? "Pendente"
+    : formatSlotRange(reg.slot_starts_at, reg.slot_ends_at);
   const waText = encodeURIComponent(
     `Lembrete BSAK ${reg.event_uf}: sou ${reg.callsign || reg.full_name}, grid #${gridNo}, turno ${slotRange}. ${typeof window !== "undefined" ? window.location.href : ""}`,
   );
@@ -437,6 +445,19 @@ export default function BsakGridPage() {
       ) : null}
 
       <div className="mx-auto max-w-3xl pb-16">
+        {needsProfile ? (
+          <div className="mb-5">
+            <CompleteProfilePanel
+              reg={reg}
+              onDone={(next) => {
+                setReg(next);
+                const key = next.event_slug || bsakEventSlug(next.event_uf || "");
+                void api.tournamentStagePulse(key).then(setPulse).catch(() => null);
+              }}
+            />
+          </div>
+        ) : null}
+
         <div className="relative overflow-hidden rounded-[2rem] border border-lime/35 bg-gradient-to-br from-lime/20 via-black/50 to-racing/80 p-6 shadow-[0_0_80px_rgba(184,255,60,0.18)] md:p-10">
           <div className="pointer-events-none absolute -right-10 -top-10 h-56 w-56 rounded-full bg-lime/25 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-16 left-10 h-48 w-48 rounded-full bg-white/10 blur-3xl" />
@@ -444,17 +465,24 @@ export default function BsakGridPage() {
           <div className="relative flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.35em] text-lime">
-                {paid ? "Sua vaga no asfalto está travada" : "Reserva pendente"}
+                {needsProfile
+                  ? "Pagamento confirmado · complete o perfil"
+                  : paid
+                    ? "Sua vaga no asfalto está travada"
+                    : "Reserva pendente"}
               </p>
               <h1 className="mt-3 font-display text-5xl leading-none text-white md:text-7xl">
                 {reg.callsign || reg.full_name || user?.display_name || "Piloto"}
               </h1>
               <p className="mt-3 text-lg text-silver">
-                {reg.full_name ? `${reg.full_name} · ` : ""}@{String(reg.instagram || user?.username || "").replace(/^@/, "")} ·{" "}
+                {reg.full_name ? `${reg.full_name} · ` : ""}
+                {reg.instagram
+                  ? `@${String(reg.instagram).replace(/^@/, "")} · `
+                  : ""}
                 {reg.event_stage_name} ({reg.event_uf})
               </p>
             </div>
-            {paid ? (
+            {paid && profileComplete ? (
               <div className="rounded-2xl border border-lime/40 bg-black/40 px-5 py-4 text-center">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-silver">
                   Número no grid
@@ -470,7 +498,14 @@ export default function BsakGridPage() {
             <Meta label="Turno 20 min" value={slotRange} />
           </div>
 
-          {paid ? (
+          {needsProfile ? (
+            <div className="relative mt-8 rounded-2xl border border-lime/30 bg-lime/10 px-5 py-5">
+              <p className="font-display text-2xl text-white">Falta escolher o turno</p>
+              <p className="mt-2 text-sm text-silver">
+                Preencha nome de guerra, dados e horário acima para travar o grid.
+              </p>
+            </div>
+          ) : paid ? (
             <div className="relative mt-10">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
@@ -532,7 +567,7 @@ export default function BsakGridPage() {
           )}
         </div>
 
-        {paid ? (
+        {paid && profileComplete ? (
           <>
             <section className="mt-5 grid gap-4 md:grid-cols-2">
               <GlassPanel className="!rounded-2xl p-5">

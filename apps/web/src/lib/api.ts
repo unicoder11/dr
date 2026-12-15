@@ -438,19 +438,14 @@ export const api = {
     request<TournamentStagePulse>(
       `/api/v1/tournaments/events/${encodeURIComponent(idOrSlug)}/pulse`,
     ),
-  /** Creates a pending hold only — inscription is not confirmed until confirmTournamentPay. */
+  /** Lean pending registration (nome/tel/email). Confirm with confirmTournamentPay. */
   registerTournamentPay: (
     idOrSlug: string,
     body: {
       method: "pix" | "card";
       full_name: string;
-      callsign: string;
-      cpf: string;
       phone: string;
       email: string;
-      instagram: string;
-      weight_kg: number;
-      time_slot_id: string;
     },
   ) =>
     request<TournamentRegistration>(
@@ -472,6 +467,23 @@ export const api = {
   ) =>
     request<TournamentRegistration>(
       `/api/v1/tournaments/registrations/${encodeURIComponent(registrationId)}/confirm-pay`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    ),
+  completeTournamentProfile: (
+    registrationId: string,
+    body: {
+      callsign: string;
+      cpf: string;
+      instagram: string;
+      weight_kg: number;
+      time_slot_id: string;
+    },
+  ) =>
+    request<TournamentRegistration>(
+      `/api/v1/tournaments/registrations/${encodeURIComponent(registrationId)}/complete-profile`,
       {
         method: "POST",
         body: JSON.stringify(body),
@@ -870,6 +882,7 @@ export type TournamentRegistration = {
   user_display_name?: string;
   username?: string;
   grid_number?: number;
+  profile_complete?: boolean;
 };
 
 export type TournamentStagePulse = {

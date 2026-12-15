@@ -10,10 +10,9 @@ import { useAuth, userInitials } from "@/components/auth/AuthProvider";
 
 const links = [
   { href: "/", label: "BSAK" },
-  { href: "/torneios/bsak", label: "Etapas" },
-  { href: "/desafios", label: "Desafios" },
-  { href: "/arenas", label: "Arenas" },
-  { href: "/rankings", label: "Rankings" },
+  { href: "/#agenda", label: "Etapas" },
+  { href: "/#como-funciona", label: "Como funciona" },
+  { href: "/torneios/bsak", label: "Campeonato" },
 ];
 
 export function SiteHeader() {
@@ -94,10 +93,10 @@ export function SiteHeader() {
                 Entrar
               </Link>
               <Link
-                href="/cadastro"
+                href="/#agenda"
                 className="lime-gradient-btn rounded-full px-3 py-2 text-xs font-semibold transition hover:brightness-110 sm:px-4 sm:text-sm"
               >
-                Conta
+                Inscrever-se
               </Link>
             </>
           )}
@@ -146,11 +145,11 @@ export function SiteHeader() {
                   </span>
                 </Link>
                 <Link
-                  href="/app/desafios/novo"
+                  href="/#agenda"
                   onClick={() => setOpen(false)}
                   className="font-semibold text-lime"
                 >
-                  Criar desafio
+                  Nova inscrição BSAK
                 </Link>
               </>
             ) : (
@@ -158,8 +157,8 @@ export function SiteHeader() {
                 <Link href="/entrar" onClick={() => setOpen(false)} className="hover:text-white">
                   Entrar
                 </Link>
-                <Link href="/cadastro" onClick={() => setOpen(false)} className="text-lime">
-                  Criar conta
+                <Link href="/#agenda" onClick={() => setOpen(false)} className="text-lime">
+                  Inscrever-se · BSAK
                 </Link>
               </>
             )}

@@ -84,22 +84,12 @@ func (h TournamentsHandler) RegisterAndPay(w http.ResponseWriter, r *http.Reques
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_input"})
 		return
 	}
-	slotID, err := uuid.Parse(strings.TrimSpace(body.TimeSlotID))
-	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_time_slot"})
-		return
-	}
-	// Only holds the slot as pending — inscription is not confirmed until ConfirmPay.
+	// Lean checkout: nome + telefone + e-mail only. Slot/profile after payment.
 	reg, err := h.Svc.RegisterHold(r.Context(), actor, r.PathValue("idOrSlug"), tournaments.RegistrationInput{
-		Method:     method,
-		FullName:   body.FullName,
-		Callsign:   body.Callsign,
-		CPF:        body.CPF,
-		Phone:      body.Phone,
-		Email:      body.Email,
-		Instagram:  body.Instagram,
-		WeightKG:   body.WeightKG,
-		TimeSlotID: slotID,
+		Method:   method,
+		FullName: body.FullName,
+		Phone:    body.Phone,
+		Email:    body.Email,
 	})
 	if err != nil {
 		mapTournamentErr(w, err)
@@ -195,6 +185,41 @@ func (h TournamentsHandler) StagePulse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, pulse)
+}
+
+func (h TournamentsHandler) CompleteProfile(w http.ResponseWriter, r *http.Request) {
+	actor, ok := h.actor(r)
+	if !ok {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
+	regID, err := uuid.Parse(strings.TrimSpace(r.PathValue("id")))
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_id"})
+		return
+	}
+	var body tournamentPayBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_json"})
+		return
+	}
+	slotID, err := uuid.Parse(strings.TrimSpace(body.TimeSlotID))
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_time_slot"})
+		return
+	}
+	reg, err := h.Svc.CompleteProfile(r.Context(), actor, regID, tournaments.RegistrationInput{
+		Callsign:   body.Callsign,
+		CPF:        body.CPF,
+		Instagram:  body.Instagram,
+		WeightKG:   body.WeightKG,
+		TimeSlotID: slotID,
+	})
+	if err != nil {
+		mapTournamentErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, reg)
 }
 
 func (h TournamentsHandler) AdminSummary(w http.ResponseWriter, r *http.Request) {
