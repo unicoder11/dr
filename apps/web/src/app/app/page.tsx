@@ -50,11 +50,14 @@ export default function AppHubPage() {
         </Link>
       </p>
 
-      <section className="mt-10 rounded-2xl border border-lime/35 bg-lime/10 p-5 md:p-6">
+      <section
+        id="inscricoes"
+        className="mt-10 scroll-mt-28 rounded-2xl border border-lime/35 bg-lime/10 p-5 md:p-6"
+      >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-lime">
-              Minha inscrição · {bsak.name}
+              Minhas inscrições · {bsak.name}
             </p>
             <h2 className="mt-2 font-display text-3xl text-white">Campeonato amador</h2>
           </div>

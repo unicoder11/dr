@@ -4,9 +4,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { brand } from "@/lib/brand";
 import { useAuth, userInitials } from "@/components/auth/AuthProvider";
+import { api } from "@/lib/api";
 
 const links = [
   { href: "/", label: "BSAK" },
@@ -15,13 +16,45 @@ const links = [
   { href: "/torneios/bsak", label: "Campeonato" },
 ];
 
+const INSCRICOES_HREF = "/app#inscricoes";
+
 export function SiteHeader() {
   const pathname = usePathname();
   const { user, loading } = useAuth();
   const [open, setOpen] = useState(false);
+  const [hasInscricao, setHasInscricao] = useState(false);
+
+  useEffect(() => {
+    if (!user) {
+      setHasInscricao(false);
+      return;
+    }
+    let cancelled = false;
+    api
+      .myTournamentRegistrations()
+      .then((rows) => {
+        if (!cancelled) setHasInscricao(rows.length > 0);
+      })
+      .catch(() => {
+        if (!cancelled) setHasInscricao(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  const navLinks = useMemo(() => {
+    if (!hasInscricao) return links;
+    return [
+      ...links.slice(0, 1),
+      { href: INSCRICOES_HREF, label: "Minhas inscrições" },
+      ...links.slice(1),
+    ];
+  }, [hasInscricao]);
 
   function isActive(href: string) {
     if (href === "/") return pathname === "/";
+    if (href === INSCRICOES_HREF) return pathname === "/app";
     return pathname.startsWith(href);
   }
 
@@ -49,7 +82,7 @@ export function SiteHeader() {
         </Link>
 
         <nav className="hidden items-center gap-1 text-sm text-silver md:flex">
-          {links.map((l) => (
+          {navLinks.map((l) => (
             <Link
               key={l.href}
               href={l.href}
@@ -119,16 +152,27 @@ export function SiteHeader() {
           className="glass-card mx-auto mt-2 max-w-5xl px-5 py-5 md:hidden"
         >
           <nav className="flex flex-col gap-3 text-silver">
-            {links.map((l) => (
+            {hasInscricao ? (
               <Link
-                key={l.href}
-                href={l.href}
-                className={isActive(l.href) ? "text-lime" : "hover:text-white"}
+                href={INSCRICOES_HREF}
                 onClick={() => setOpen(false)}
+                className="rounded-xl border border-lime/35 bg-lime/10 px-3 py-3 font-semibold text-lime"
               >
-                {l.label}
+                Minhas inscrições
               </Link>
-            ))}
+            ) : null}
+            {navLinks
+              .filter((l) => l.href !== INSCRICOES_HREF)
+              .map((l) => (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  className={isActive(l.href) ? "text-lime" : "hover:text-white"}
+                  onClick={() => setOpen(false)}
+                >
+                  {l.label}
+                </Link>
+              ))}
             {user ? (
               <>
                 <Link
@@ -147,7 +191,7 @@ export function SiteHeader() {
                 <Link
                   href="/#agenda"
                   onClick={() => setOpen(false)}
-                  className="font-semibold text-lime"
+                  className="hover:text-white"
                 >
                   Nova inscrição BSAK
                 </Link>
