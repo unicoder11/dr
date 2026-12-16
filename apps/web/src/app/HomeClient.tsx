@@ -54,7 +54,7 @@ export function HomeClient() {
 
       <div className="fixed inset-0 -z-10">
         <Image
-          src={bsak.banner}
+          src={brand.images.hero}
           alt=""
           fill
           priority
@@ -73,15 +73,15 @@ export function HomeClient() {
           <div className="relative overflow-hidden rounded-2xl border border-white/10">
             <div className="relative min-h-[78svh] md:min-h-[78vh]">
               <Image
-                src={bsak.banner}
-                alt={`${bsak.name} — ${bsak.tagline}`}
+                src={brand.images.hero}
+                alt={`${brand.influencers.diogo305.name} — ${bsak.name} · Desafios Reais`}
                 fill
                 priority
-                className="object-cover object-[center_30%] md:object-center"
+                className="object-cover object-[center_22%] sm:object-[center_28%] md:object-center"
                 sizes="100vw"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-racing via-racing/65 to-racing/25" />
-              <div className="absolute inset-0 bg-gradient-to-r from-racing/90 via-racing/35 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-racing via-racing/55 to-racing/15" />
+              <div className="absolute inset-0 bg-gradient-to-r from-racing/85 via-racing/30 to-transparent" />
 
               <div className="relative z-10 flex h-full min-h-[78svh] flex-col justify-end p-5 pb-8 md:min-h-[78vh] md:p-10 md:pb-12">
                 <p className="text-xs font-semibold uppercase tracking-[0.22em] text-lime">
@@ -104,6 +104,29 @@ export function HomeClient() {
                   <span className="mx-2 text-white/35">·</span>
                   Final · {bsak.finals.slots} pilotos
                 </p>
+
+                <div className="mt-5 flex items-center gap-3">
+                  <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full border border-lime/50">
+                    <Image
+                      src={brand.influencers.diogo305.photo}
+                      alt={brand.influencers.diogo305.name}
+                      fill
+                      className="object-cover object-[center_18%]"
+                      sizes="44px"
+                    />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-lime">
+                      {brand.influencers.diogo305.role}
+                    </p>
+                    <p className="truncate text-sm font-semibold text-white">
+                      {brand.influencers.diogo305.name}
+                      <span className="ml-1.5 font-normal text-silver">
+                        {brand.influencers.diogo305.handle}
+                      </span>
+                    </p>
+                  </div>
+                </div>
 
                 <div className="mt-7 hidden flex-wrap gap-3 md:flex">
                   <Button href={ctaHref}>{ctaLabel}</Button>
@@ -173,24 +196,24 @@ export function HomeClient() {
         </motion.div>
 
         <section className="relative overflow-hidden rounded-2xl border border-white/10">
-          <div className="relative min-h-[220px] md:min-h-[280px]">
+          <div className="relative min-h-[240px] md:min-h-[300px]">
             <Image
-              src={brand.images.kart}
-              alt="Piloto BSAK no asfalto"
+              src={brand.images.diogo305}
+              alt={`${brand.influencers.diogo305.name} no grid Desafios Reais`}
               fill
-              className="object-cover object-center"
+              className="object-cover object-[center_20%] md:object-[center_30%]"
               sizes="100vw"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-racing via-racing/70 to-racing/20" />
-            <div className="relative z-10 flex h-full min-h-[220px] flex-col justify-end p-5 md:min-h-[280px] md:p-8">
+            <div className="absolute inset-0 bg-gradient-to-r from-racing via-racing/65 to-racing/15" />
+            <div className="relative z-10 flex h-full min-h-[240px] flex-col justify-end p-5 md:min-h-[300px] md:p-8">
               <p className="text-xs font-semibold uppercase tracking-[0.22em] text-lime">
-                O dia da prova
+                {brand.influencers.diogo305.role}
               </p>
               <h2 className="mt-2 max-w-xl font-display text-3xl uppercase text-white md:text-4xl">
-                Chegue, vista, acelere.
+                {brand.influencers.diogo305.name}
               </h2>
               <p className="mt-2 max-w-lg text-sm text-white/85 md:text-base">
-                Turno de 20 minutos, grid digital e a chance de largar na final com{" "}
+                No grid com a galera. Turno de 20 minutos e a chance de largar na final com{" "}
                 {bsak.finals.slots} pilotos.
               </p>
             </div>

@@ -28,7 +28,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "BSAK · R$ 700 mil garantidos",
     description: "Inscrição R$ 350 · 20 min no asfalto · final em Betim/MG",
-    images: [{ url: "/brand/bsak-banner.jpg" }],
+    images: [{ url: "/brand/diogo-305.jpg" }],
   },
   icons: {
     icon: [

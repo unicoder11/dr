@@ -13,5 +13,16 @@ export const brand = {
     winners: "/brand/triumphant-racer.png",
     sunset: "/brand/complexo-sunset.png",
     bsak: "/brand/bsak-banner.jpg",
+    /** Portada do site · Diogo 305 no grid Desafios Reais */
+    hero: "/brand/diogo-305.jpg",
+    diogo305: "/brand/diogo-305.jpg",
+  },
+  influencers: {
+    diogo305: {
+      name: "Diogo 305",
+      handle: "@diogo305",
+      role: "Influenciador oficial",
+      photo: "/brand/diogo-305.jpg",
+    },
   },
 } as const;

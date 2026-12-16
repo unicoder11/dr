@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { HomeClient } from "./HomeClient";
+import { brand } from "@/lib/brand";
 import { bsak, formatBRL } from "@/lib/bsak";
 
 export const metadata: Metadata = {
@@ -9,13 +10,20 @@ export const metadata: Metadata = {
   openGraph: {
     title: "BSAK · R$ 700 mil garantidos",
     description: `Inscrição ${formatBRL(bsak.entryFeeReais)} · 20 min · final em Betim/MG`,
-    images: [{ url: bsak.banner, width: 1200, height: 630, alt: "BSAK 2026" }],
+    images: [
+      {
+        url: brand.images.hero,
+        width: 1024,
+        height: 576,
+        alt: `${brand.influencers.diogo305.name} · BSAK · Desafios Reais`,
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "BSAK · R$ 700 mil garantidos",
     description: `Inscrição ${formatBRL(bsak.entryFeeReais)} · classificatória no seu estado`,
-    images: [bsak.banner],
+    images: [brand.images.hero],
   },
 };
 
