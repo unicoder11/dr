@@ -115,12 +115,15 @@ export function CompleteProfilePanel({ reg, onDone }: Props) {
 
   return (
     <GlassPanel className="!rounded-2xl border border-lime/35 p-5 md:p-6">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-lime">
-        Complete sua inscrição
+      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-lime">
+        Passo 2 de 2 · complete agora
       </p>
-      <h2 className="mt-2 font-display text-3xl text-white">Falta pouco para o grid</h2>
+      <h2 className="mt-2 font-display text-3xl text-white">Escolha seu turno</h2>
       <p className="mt-2 text-sm text-silver">
-        Pagamento ok. Agora escolha nome de guerra, dados da prova e seu turno de 20 min.
+        Pagamento confirmado. Sem horário, você ainda não está no grid da classificatória.
+      </p>
+      <p className="mt-3 rounded-xl border border-lime/30 bg-lime/10 px-3 py-2 text-xs text-lime">
+        Leva menos de 2 minutos · nome de guerra + dados + turno 20 min
       </p>
 
       <div className="mt-4 flex gap-1.5">
@@ -263,6 +266,18 @@ export function CompleteProfilePanel({ reg, onDone }: Props) {
             >
               Voltar
             </Button>
+          ) : null}
+          {reg.phone ? (
+            <a
+              href={`https://wa.me/55${reg.phone.replace(/\D/g, "").replace(/^55/, "")}?text=${encodeURIComponent(
+                `BSAK ${reg.event_uf}: preciso escolher meu turno de 20 min. Link: ${typeof window !== "undefined" ? window.location.href : ""}`,
+              )}`}
+              className="text-center text-xs text-silver hover:text-lime"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Mandar lembrete no meu WhatsApp
+            </a>
           ) : null}
         </div>
       </form>

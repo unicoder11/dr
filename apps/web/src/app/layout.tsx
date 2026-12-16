@@ -19,16 +19,16 @@ const body = Montserrat({
 
 export const metadata: Metadata = {
   title: {
-    default: "DESAFIOS REAIS",
+    default: "BSAK · DESAFIOS REAIS",
     template: "%s · DESAFIOS REAIS",
   },
   description:
-    "O SEU DESAFIO. A SUA HISTÓRIA. Plataforma brasileira de entretenimento competitivo.",
+    "BSAK — campeonato brasileiro de kart amador. Inscrição R$ 350, classificatória no seu estado e final em Betim/MG com R$ 700 mil garantidos.",
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
   openGraph: {
-    title: "DESAFIOS REAIS",
-    description: "O SEU DESAFIO. A SUA HISTÓRIA.",
-    images: [{ url: "/brand/kart-racing.png" }],
+    title: "BSAK · R$ 700 mil garantidos",
+    description: "Inscrição R$ 350 · 20 min no asfalto · final em Betim/MG",
+    images: [{ url: "/brand/bsak-banner.jpg" }],
   },
   icons: {
     icon: [

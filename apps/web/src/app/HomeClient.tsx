@@ -2,17 +2,52 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useMemo, useState } from "react";
 import { motion } from "motion/react";
 import { Button } from "@/components/ui/Button";
 import { GlassPanel } from "@/components/ui/Glass";
 import { ScrollProgress } from "@/components/motion/ScrollProgress";
 import { BsakAgenda } from "@/components/tournaments/BsakAgenda";
 import { brand } from "@/lib/brand";
-import { bsak, formatBRL } from "@/lib/bsak";
+import {
+  bsak,
+  bsakInscreverHref,
+  formatBRL,
+  getBsakStageByUf,
+  qualifierPrizeForUf,
+} from "@/lib/bsak";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
+const FAQ = [
+  {
+    q: "O que está incluso na inscrição?",
+    a: "Taxa da classificatória, turno de 20 minutos no kartódromo da etapa e vaga no grid digital com acompanhamento.",
+  },
+  {
+    q: "Quem pode correr?",
+    a: "Pilotos amadores com peso corporal mínimo de 60 kg. Capacete e equipamento de segurança são obrigatórios no dia.",
+  },
+  {
+    q: "Como funciona o horário?",
+    a: "Você paga agora e escolhe o turno de 20 min (09h–20h) depois. Pode completar nome de guerra e dados no mesmo link.",
+  },
+  {
+    q: "E se eu não classificar?",
+    a: "Você ainda corre sua etapa estadual, disputa a premiação local e fica com a experiência — a final em Betim é para os classificados.",
+  },
+];
+
 export function HomeClient() {
+  const [uf, setUf] = useState<string>("");
+  const stage = useMemo(() => (uf ? getBsakStageByUf(uf) : undefined), [uf]);
+  const prize = stage ? qualifierPrizeForUf(stage.uf) : undefined;
+
+  const ctaHref = stage ? bsakInscreverHref(stage.uf) : "#agenda";
+  const ctaLabel = stage
+    ? `Inscrever-me em ${stage.uf} · ${formatBRL(bsak.entryFeeReais)}`
+    : `Inscrever-se · ${formatBRL(bsak.entryFeeReais)}`;
+
   return (
     <div className="relative min-h-[100svh] overflow-hidden">
       <ScrollProgress />
@@ -35,7 +70,7 @@ export function HomeClient() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.85, ease }}
         >
-          <GlassPanel className="relative overflow-hidden !rounded-2xl">
+          <div className="relative overflow-hidden rounded-2xl border border-white/10">
             <div className="relative min-h-[78svh] md:min-h-[78vh]">
               <Image
                 src={bsak.banner}
@@ -45,38 +80,40 @@ export function HomeClient() {
                 className="object-cover object-[center_30%] md:object-center"
                 sizes="100vw"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-racing via-racing/70 to-racing/30" />
-              <div className="absolute inset-0 bg-gradient-to-r from-racing/90 via-racing/40 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-racing via-racing/65 to-racing/25" />
+              <div className="absolute inset-0 bg-gradient-to-r from-racing/90 via-racing/35 to-transparent" />
 
               <div className="relative z-10 flex h-full min-h-[78svh] flex-col justify-end p-5 pb-8 md:min-h-[78vh] md:p-10 md:pb-12">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.32em] text-lime">
-                  Campeonato nacional · {bsak.season}
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-lime">
+                  BSAK by Desafios Reais · {bsak.season}
                 </p>
-                <h1 className="mt-3 max-w-3xl font-display text-[2.6rem] uppercase leading-[0.9] tracking-wide text-white sm:text-5xl md:text-7xl">
+                <h1 className="mt-3 max-w-3xl font-display text-[2.75rem] uppercase leading-[0.9] tracking-wide text-white sm:text-5xl md:text-7xl">
                   {bsak.name}
-                  <span className="mt-1 block text-lime">{bsak.guaranteed}</span>
+                  <span className="mt-1 block text-lime">Amador. De verdade.</span>
                 </h1>
-                <p className="mt-4 max-w-lg text-[15px] font-medium leading-snug text-white/90 md:text-lg">
-                  Campeonato brasileiro de kart amador. Classifique no seu estado e dispute a
-                  final em {bsak.finals.stage}. Inscrição{" "}
-                  <span className="text-lime">{formatBRL(bsak.entryFeeReais)}</span>.
+                <p className="mt-4 max-w-lg text-base font-medium leading-snug text-white/90 md:text-lg">
+                  20 minutos no asfalto. Classifique no seu estado. Dispute{" "}
+                  <span className="text-lime">R$ 700 mil</span> na final em{" "}
+                  {bsak.finals.stage}.
                 </p>
 
-                <div className="mt-6 grid grid-cols-3 gap-2 max-w-md">
-                  <HeroStat label="Inscrição" value={formatBRL(bsak.entryFeeReais)} />
-                  <HeroStat label="Etapas" value={String(bsak.classificatorias.length)} />
-                  <HeroStat label="Final" value={bsak.finals.stage.split("/")[0].trim()} />
-                </div>
+                <p className="mt-5 text-sm font-semibold text-white/85">
+                  {formatBRL(bsak.entryFeeReais)}
+                  <span className="mx-2 text-white/35">·</span>
+                  20 min
+                  <span className="mx-2 text-white/35">·</span>
+                  Final · {bsak.finals.slots} pilotos
+                </p>
 
                 <div className="mt-7 hidden flex-wrap gap-3 md:flex">
-                  <Button href="#agenda">Inscrever-se · {formatBRL(bsak.entryFeeReais)}</Button>
+                  <Button href={ctaHref}>{ctaLabel}</Button>
                   <Button href="#como-funciona" variant="ghost">
                     Como funciona
                   </Button>
                 </div>
               </div>
             </div>
-          </GlassPanel>
+          </div>
         </motion.div>
 
         <motion.section
@@ -87,7 +124,7 @@ export function HomeClient() {
           className="scroll-mt-28"
         >
           <GlassPanel className="!rounded-2xl p-5 md:p-8">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-lime">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-lime">
               Em 3 passos
             </p>
             <h2 className="mt-2 font-display text-3xl uppercase text-white md:text-4xl">
@@ -97,18 +134,18 @@ export function HomeClient() {
               {[
                 {
                   n: "1",
-                  t: "Escolha seu estado",
-                  d: "Inscreva-se na classificatória da sua UF.",
+                  t: "Onde você larga?",
+                  d: "Escolha a classificatória do seu estado.",
                 },
                 {
                   n: "2",
-                  t: "Pague R$ 350",
-                  d: "Só nome, telefone e e-mail. O resto você completa depois.",
+                  t: `Pague ${formatBRL(bsak.entryFeeReais)}`,
+                  d: "Só nome, telefone e e-mail. O resto depois.",
                 },
                 {
                   n: "3",
                   t: "Vá à final",
-                  d: `Classificados disputam Betim/MG · ${bsak.finals.datesLabel}.`,
+                  d: `Classificados em ${bsak.finals.stage} · ${bsak.finals.datesLabel}.`,
                 },
               ].map((step) => (
                 <li
@@ -127,29 +164,79 @@ export function HomeClient() {
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.15, duration: 0.7, ease }}
+          transition={{ delay: 0.12, duration: 0.7, ease }}
         >
-          <BsakAgenda />
+          <BsakAgenda
+            preferredUf={uf || undefined}
+            onUfChange={(next) => setUf(next === "ALL" ? "" : next)}
+          />
         </motion.div>
 
+        <section className="relative overflow-hidden rounded-2xl border border-white/10">
+          <div className="relative min-h-[220px] md:min-h-[280px]">
+            <Image
+              src={brand.images.kart}
+              alt="Piloto BSAK no asfalto"
+              fill
+              className="object-cover object-center"
+              sizes="100vw"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-racing via-racing/70 to-racing/20" />
+            <div className="relative z-10 flex h-full min-h-[220px] flex-col justify-end p-5 md:min-h-[280px] md:p-8">
+              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-lime">
+                O dia da prova
+              </p>
+              <h2 className="mt-2 max-w-xl font-display text-3xl uppercase text-white md:text-4xl">
+                Chegue, vista, acelere.
+              </h2>
+              <p className="mt-2 max-w-lg text-sm text-white/85 md:text-base">
+                Turno de 20 minutos, grid digital e a chance de largar na final com{" "}
+                {bsak.finals.slots} pilotos.
+              </p>
+            </div>
+          </div>
+        </section>
+
         <GlassPanel className="!rounded-2xl p-5 md:p-8">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-lime">
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-lime">
             Premiação
           </p>
           <h2 className="mt-2 font-display text-3xl uppercase text-white md:text-4xl">
             R$ 700 mil garantidos
           </h2>
           <p className="mt-2 max-w-xl text-sm text-silver md:text-base">
-            Premiação nas classificatórias estaduais e na grande final em {bsak.finals.stage} (
-            {bsak.finals.datesLabel}).
+            Tem prêmio na sua etapa estadual e na grande final em {bsak.finals.stage}.
           </p>
+
+          {prize ? (
+            <div className="mt-5 rounded-2xl border border-lime/30 bg-lime/10 p-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-lime">
+                Premiação · {stage?.uf}
+              </p>
+              <p className="mt-1 font-display text-2xl text-white">
+                Até {formatBRL(prize.places[0])} no 1º da etapa
+              </p>
+              <p className="mt-1 text-sm text-silver">
+                Pool estadual {formatBRL(prize.total)}
+              </p>
+            </div>
+          ) : (
+            <div className="mt-5 rounded-2xl border border-white/10 bg-black/35 p-4">
+              <p className="text-sm text-silver">
+                Escolha seu estado na agenda para ver o prêmio da classificatória.
+              </p>
+            </div>
+          )}
+
           <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {bsak.finalsPrizes.slice(0, 4).map((p) => (
               <div
                 key={p.place}
                 className="rounded-2xl border border-white/10 bg-black/35 px-3 py-3"
               >
-                <p className="text-[10px] uppercase tracking-wide text-silver">{p.place}</p>
+                <p className="text-xs uppercase tracking-wide text-silver">
+                  Final · {p.place}
+                </p>
                 <p className="mt-1 font-display text-xl text-lime">
                   {p.amount > 0 ? formatBRL(p.amount) : "—"}
                 </p>
@@ -158,9 +245,26 @@ export function HomeClient() {
           </div>
         </GlassPanel>
 
+        <section id="faq" className="scroll-mt-28">
+          <GlassPanel className="!rounded-2xl p-5 md:p-8">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-lime">FAQ</p>
+            <h2 className="mt-2 font-display text-3xl uppercase text-white md:text-4xl">
+              Antes de pagar
+            </h2>
+            <ul className="mt-5 space-y-4">
+              {FAQ.map((item) => (
+                <li key={item.q} className="border-b border-white/10 pb-4 last:border-0 last:pb-0">
+                  <p className="font-display text-xl text-white">{item.q}</p>
+                  <p className="mt-1.5 text-sm leading-relaxed text-silver">{item.a}</p>
+                </li>
+              ))}
+            </ul>
+          </GlassPanel>
+        </section>
+
         <p className="px-1 pb-2 text-center text-xs text-silver/70">
           <Link href="/torneios/bsak" className="hover:text-lime">
-            Página completa do {bsak.name}
+            Regulamento e página completa
           </Link>
           {" · "}
           <Link href={brand.social.instagram} className="hover:text-lime" target="_blank">
@@ -171,21 +275,12 @@ export function HomeClient() {
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-racing/95 px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden">
         <a
-          href="#agenda"
+          href={ctaHref}
           className="flex w-full items-center justify-center rounded-full bg-lime px-4 py-3.5 text-sm font-semibold uppercase tracking-wide text-racing"
         >
-          Inscrever-se · {formatBRL(bsak.entryFeeReais)}
+          {ctaLabel}
         </a>
       </div>
-    </div>
-  );
-}
-
-function HeroStat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl border border-white/10 bg-black/45 px-2.5 py-2.5 backdrop-blur-md sm:px-3">
-      <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-silver">{label}</p>
-      <p className="mt-0.5 font-display text-lg leading-none text-white sm:text-xl">{value}</p>
     </div>
   );
 }

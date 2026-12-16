@@ -10,10 +10,9 @@ import { useAuth, userInitials } from "@/components/auth/AuthProvider";
 import { api } from "@/lib/api";
 
 const links = [
-  { href: "/", label: "BSAK" },
   { href: "/#agenda", label: "Etapas" },
   { href: "/#como-funciona", label: "Como funciona" },
-  { href: "/torneios/bsak", label: "Campeonato" },
+  { href: "/#faq", label: "FAQ" },
 ];
 
 const INSCRICOES_HREF = "/app#inscricoes";
@@ -53,8 +52,8 @@ export function SiteHeader() {
   }, [hasInscricao]);
 
   function isActive(href: string) {
-    if (href === "/") return pathname === "/";
     if (href === INSCRICOES_HREF) return pathname === "/app";
+    if (href.startsWith("/#")) return pathname === "/";
     return pathname.startsWith(href);
   }
 

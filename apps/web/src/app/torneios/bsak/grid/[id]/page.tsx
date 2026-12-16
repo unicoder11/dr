@@ -331,6 +331,48 @@ export default function BsakGridPage() {
     ];
   }, [reg, now]);
 
+  function markShared() {
+    if (!reg) return;
+    setChecks((prev) => {
+      const next = { ...prev, share: true };
+      localStorage.setItem(`bsak-check-${reg.id}`, JSON.stringify(next));
+      return next;
+    });
+  }
+
+  async function buildStoryCard() {
+    if (!reg) return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = 1080;
+    canvas.height = 1920;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    const g = ctx.createLinearGradient(0, 0, 0, 1920);
+    g.addColorStop(0, "#0b1a12");
+    g.addColorStop(1, "#051008");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 1080, 1920);
+    ctx.fillStyle = "#c7f000";
+    ctx.font = "700 42px sans-serif";
+    ctx.fillText("BSAK 2026", 80, 220);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "800 96px sans-serif";
+    ctx.fillText(reg.callsign || reg.full_name || "PILOTO", 80, 360);
+    ctx.fillStyle = "#c7f000";
+    ctx.font = "800 140px sans-serif";
+    ctx.fillText(`#${gridNo}`, 80, 540);
+    ctx.fillStyle = "#b8c4b4";
+    ctx.font = "500 40px sans-serif";
+    ctx.fillText(`${reg.event_uf} · ${reg.event_stage_name || ""}`, 80, 640);
+    ctx.fillText(formatSlotRange(reg.slot_starts_at, reg.slot_ends_at), 80, 700);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "600 36px sans-serif";
+    ctx.fillText("Estou no grid. Te vejo na pista.", 80, 860);
+    return new Promise<Blob | null>((resolve) => {
+      canvas.toBlob((b) => resolve(b), "image/png");
+    });
+  }
+
   async function shareGrid() {
     if (!reg) return;
     const text = [
@@ -342,6 +384,21 @@ export default function BsakGridPage() {
       .filter(Boolean)
       .join("\n");
     try {
+      const blob = await buildStoryCard();
+      if (blob && navigator.share && navigator.canShare) {
+        const file = new File([blob], `bsak-${reg.event_uf}-${gridNo}.png`, {
+          type: "image/png",
+        });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            title: "BSAK · estou no grid",
+            text,
+            files: [file],
+          });
+          markShared();
+          return;
+        }
+      }
       if (navigator.share) {
         await navigator.share({ title: "BSAK · estou no grid", text });
       } else {
@@ -349,25 +406,29 @@ export default function BsakGridPage() {
         setCopied(true);
         window.setTimeout(() => setCopied(false), 1600);
       }
-      setChecks((prev) => {
-        const next = { ...prev, share: true };
-        localStorage.setItem(`bsak-check-${reg.id}`, JSON.stringify(next));
-        return next;
-      });
+      markShared();
     } catch {
       try {
         await navigator.clipboard.writeText(text);
         setCopied(true);
         window.setTimeout(() => setCopied(false), 1600);
-        setChecks((prev) => {
-          const next = { ...prev, share: true };
-          localStorage.setItem(`bsak-check-${reg.id}`, JSON.stringify(next));
-          return next;
-        });
+        markShared();
       } catch {
         /* ignore */
       }
     }
+  }
+
+  async function downloadStoryCard() {
+    const blob = await buildStoryCard();
+    if (!blob || !reg) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `bsak-stories-${reg.event_uf}-${gridNo}.png`;
+    a.click();
+    URL.revokeObjectURL(url);
+    markShared();
   }
 
   if (!isPreview && authLoading) {
@@ -548,6 +609,9 @@ export default function BsakGridPage() {
               <div className="mt-6 flex flex-wrap gap-3">
                 <Button onClick={() => void shareGrid()}>
                   {copied ? "Copiado!" : "Compartilhar vaga"}
+                </Button>
+                <Button variant="ghost" onClick={() => void downloadStoryCard()}>
+                  Card p/ Stories
                 </Button>
                 <Button variant="ghost" onClick={() => downloadICS(reg)}>
                   Salvar no calendário

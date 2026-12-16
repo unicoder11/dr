@@ -165,20 +165,51 @@ export default function BsakTournamentPage() {
         </GlassPanel>
       </div>
 
+      <GlassPanel className="mt-4 !rounded-2xl p-5 md:p-8">
+        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-lime">FAQ</p>
+        <h2 className="mt-2 font-display text-3xl text-white">Antes de se inscrever</h2>
+        <ul className="mt-5 space-y-4">
+          {[
+            {
+              q: "O que está incluso?",
+              a: `Taxa da etapa (${formatBRL(bsak.entryFeeReais)}), turno de 20 minutos e grid digital com lembretes.`,
+            },
+            {
+              q: "Quem pode correr?",
+              a: "Amadores com peso corporal mínimo de 60 kg. Capacete e equipamento de segurança no dia da prova.",
+            },
+            {
+              q: "Quando escolho o horário?",
+              a: "Depois do pagamento. Você completa nome de guerra, dados e o turno de 20 min (09h–20h) no mesmo link.",
+            },
+            {
+              q: "E a final?",
+              a: `${bsak.finals.slots} classificados disputam Betim/MG em ${bsak.finals.datesLabel}, com R$ 700 mil garantidos.`,
+            },
+          ].map((item) => (
+            <li key={item.q} className="border-b border-white/10 pb-4 last:border-0">
+              <p className="font-display text-xl text-white">{item.q}</p>
+              <p className="mt-1.5 text-sm text-silver">{item.a}</p>
+            </li>
+          ))}
+        </ul>
+      </GlassPanel>
+
       <GlassPanel className="mt-4 !rounded-2xl p-5 md:flex md:items-center md:justify-between md:gap-6 md:p-8">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-lime">
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-lime">
             Pronto para correr
           </p>
           <h2 className="mt-2 font-display text-3xl text-white">Escolha sua etapa agora</h2>
           <p className="mt-2 max-w-lg text-sm text-silver">
-            Inscrição por estado com pagamento imediato. Depois você acompanha tudo em Minha área.
+            Pague com nome, telefone e e-mail. Depois complete o turno e acompanhe em Minhas
+            inscrições.
           </p>
         </div>
         <div className="mt-5 flex flex-wrap gap-3 md:mt-0 md:shrink-0">
           <Button href="#agenda">Ver etapas</Button>
-          <Button href="/cadastro" variant="ghost">
-            Criar conta
+          <Button href="/#faq" variant="ghost">
+            FAQ rápido
           </Button>
         </div>
       </GlassPanel>

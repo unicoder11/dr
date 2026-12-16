@@ -61,6 +61,8 @@ function InscreverInner() {
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [needLogin, setNeedLogin] = useState(false);
+  const [password, setPassword] = useState("");
 
   const eventKey = bsakEventSlug(uf || "xx");
   const nextPath = `/torneios/bsak/inscrever?uf=${uf}`;
@@ -143,9 +145,39 @@ function InscreverInner() {
         return created;
       }
       if (msg === "email_taken") {
-        throw new Error("Este e-mail já tem conta. Entre para continuar a inscrição.");
+        setNeedLogin(true);
+        throw new Error("EMAIL_TAKEN");
       }
       throw e instanceof Error ? e : new Error("Não foi possível criar a conta.");
+    }
+  }
+
+  async function loginAndContinue() {
+    if (!password.trim()) {
+      setError("Informe sua senha.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const logged = await api.login({
+        email: email.trim().toLowerCase(),
+        password,
+      });
+      setUser(logged);
+      setNeedLogin(false);
+      const held = await api.registerTournamentPay(eventKey, {
+        method,
+        full_name: fullName.trim() || logged.display_name,
+        phone,
+        email: email.trim(),
+      });
+      setPendingReg(held);
+      setStep("pagar");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível entrar.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -188,8 +220,13 @@ function InscreverInner() {
       setStep("pagar");
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Falha ao iniciar pagamento.";
-      setError(msg);
-      if (msg.includes("já tem conta")) setStep("lead");
+      if (msg === "EMAIL_TAKEN") {
+        setStep("lead");
+        setLeadIndex(leadSteps.length - 1);
+        setError("Este e-mail já tem conta. Entre abaixo para continuar.");
+      } else {
+        setError(msg);
+      }
     } finally {
       setBusy(false);
     }
@@ -376,26 +413,54 @@ function InscreverInner() {
                 ) : null}
               </div>
 
-              {currentLead.key === "email" && !user ? (
+              {currentLead.key === "email" && !user && !needLogin ? (
                 <p className="mt-4 text-sm text-silver">
-                  Já tem conta?{" "}
-                  <a
-                    href={`/entrar?next=${encodeURIComponent(nextPath)}`}
-                    className="font-semibold text-lime"
-                  >
-                    Entrar
-                  </a>
+                  Já tem conta? Informe o e-mail e continue — pedimos a senha se precisar.
                 </p>
               ) : null}
 
+              {needLogin ? (
+                <div className="mt-6 rounded-2xl border border-lime/35 bg-lime/10 p-4">
+                  <p className="font-display text-xl text-white">Entre para continuar</p>
+                  <p className="mt-1 text-sm text-silver">
+                    {email} já tem conta. Digite a senha sem sair da inscrição.
+                  </p>
+                  <input
+                    autoFocus
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className={inputClass}
+                    placeholder="Sua senha"
+                    autoComplete="current-password"
+                  />
+                  <Button
+                    type="button"
+                    className="mt-4 w-full"
+                    disabled={busy}
+                    onClick={() => void loginAndContinue()}
+                  >
+                    {busy ? "Entrando…" : "Entrar e pagar"}
+                  </Button>
+                  <a
+                    href={`/entrar?next=${encodeURIComponent(nextPath)}`}
+                    className="mt-3 block text-center text-xs text-silver hover:text-lime"
+                  >
+                    Esqueci a senha / outra conta
+                  </a>
+                </div>
+              ) : null}
+
               <div className="mt-8 flex flex-col gap-3">
-                <Button type="submit" disabled={busy} className="w-full">
-                  {busy
-                    ? "Preparando pagamento…"
-                    : leadIndex >= leadSteps.length - 1
-                      ? `Continuar · pagar ${formatBRL(feeCents / 100)}`
-                      : "Próximo"}
-                </Button>
+                {!needLogin ? (
+                  <Button type="submit" disabled={busy} className="w-full">
+                    {busy
+                      ? "Preparando pagamento…"
+                      : leadIndex >= leadSteps.length - 1
+                        ? `Continuar · pagar ${formatBRL(feeCents / 100)}`
+                        : "Próximo"}
+                  </Button>
+                ) : null}
                 {leadIndex > 0 ? (
                   <Button
                     type="button"
@@ -429,7 +494,7 @@ function InscreverInner() {
         {step === "pagar" && stage ? (
           <div className="mt-5 space-y-4">
             <GlassPanel className="!rounded-2xl p-5">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-lime">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-lime">
                 Resumo
               </p>
               <p className="mt-2 font-display text-3xl text-white">{fullName}</p>
@@ -439,6 +504,21 @@ function InscreverInner() {
               <p className="mt-4 font-display text-4xl text-lime">{formatBRL(feeCents / 100)}</p>
               <p className="mt-2 text-xs text-silver">
                 Horário e dados do piloto você completa depois do pagamento.
+              </p>
+            </GlassPanel>
+
+            <GlassPanel className="!rounded-2xl p-5">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-lime">
+                O que está incluso
+              </p>
+              <ul className="mt-3 space-y-2 text-sm text-silver">
+                <li>· Turno de 20 minutos na classificatória {stage.uf}</li>
+                <li>· Vaga no grid digital com countdown e lembretes</li>
+                <li>· Chance de ir à final em {bsak.finals.stage}</li>
+                <li>· Pagamento seguro · Pix ou cartão</li>
+              </ul>
+              <p className="mt-3 text-xs text-silver">
+                Peso mín. 60 kg · capacete obrigatório · escolha o horário após pagar
               </p>
             </GlassPanel>
 
