@@ -319,7 +319,7 @@ export default function BsakGridPage() {
         title: "Dia da prova · seu turno",
         at: start,
         done: now >= start,
-        hint: "20 minutos no asfalto",
+        hint: "Time attack de 2 voltas",
       },
       {
         id: "result",
@@ -556,7 +556,7 @@ export default function BsakGridPage() {
           <div className="relative mt-8 grid gap-3 sm:grid-cols-3">
             <Meta label="Etapa" value={`${reg.event_uf} · ${reg.event_stage_name}`} />
             <Meta label="Dia" value={slotDay || "—"} />
-            <Meta label="Turno 20 min" value={slotRange} />
+            <Meta label="Horário" value={slotRange} />
           </div>
 
           {needsProfile ? (

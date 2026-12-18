@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
   openGraph: {
     title: "BSAK · R$ 700 mil garantidos",
-    description: "Inscrição R$ 350 · 20 min no asfalto · final em Betim/MG",
+    description: "Inscrição R$ 350 · Time attack de 2 voltas · final em Betim/MG",
     images: [{ url: "/brand/diogo-305.jpg" }],
   },
   icons: {

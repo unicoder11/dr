@@ -22,7 +22,7 @@ const ease = [0.22, 1, 0.36, 1] as const;
 const FAQ = [
   {
     q: "O que está incluso na inscrição?",
-    a: "Taxa da classificatória, turno de 20 minutos no kartódromo da etapa e vaga no grid digital com acompanhamento.",
+    a: "Taxa da classificatória, time attack de 2 voltas no kartódromo da etapa e vaga no grid digital com acompanhamento.",
   },
   {
     q: "Quem pode correr?",
@@ -30,7 +30,7 @@ const FAQ = [
   },
   {
     q: "Como funciona o horário?",
-    a: "Você paga agora e escolhe o turno de 20 min (09h–20h) depois. Pode completar nome de guerra e dados no mesmo link.",
+    a: "Você paga agora e escolhe o horário da prova (09h–20h) depois. Pode completar nome de guerra e dados no mesmo link.",
   },
   {
     q: "E se eu não classificar?",
@@ -92,7 +92,7 @@ export function HomeClient() {
                   <span className="mt-1 block text-lime">Amador. De verdade.</span>
                 </h1>
                 <p className="mt-4 max-w-lg text-base font-medium leading-snug text-white/90 md:text-lg">
-                  20 minutos no asfalto. Classifique no seu estado. Dispute{" "}
+                  Time attack de 2 voltas. Classifique no seu estado. Dispute{" "}
                   <span className="text-lime">R$ 700 mil</span> na final em{" "}
                   {bsak.finals.stage}.
                 </p>
@@ -100,7 +100,7 @@ export function HomeClient() {
                 <p className="mt-5 text-sm font-semibold text-white/85">
                   {formatBRL(bsak.entryFeeReais)}
                   <span className="mx-2 text-white/35">·</span>
-                  20 min
+                  {bsak.formatLabel}
                   <span className="mx-2 text-white/35">·</span>
                   Final · {bsak.finals.slots} pilotos
                 </p>
@@ -213,7 +213,7 @@ export function HomeClient() {
                 {brand.influencers.diogo305.name}
               </h2>
               <p className="mt-2 max-w-lg text-sm text-white/85 md:text-base">
-                No grid com a galera. Turno de 20 minutos e a chance de largar na final com{" "}
+                No grid com a galera. Time attack de 2 voltas e a chance de largar na final com{" "}
                 {bsak.finals.slots} pilotos.
               </p>
             </div>

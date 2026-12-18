@@ -6,6 +6,9 @@ export const bsak = {
   guaranteed: "700K GARANTIDO",
   entryFeeReais: 350,
   entryFeeCents: 35_000,
+  /** Formato da prova nas classificatórias */
+  formatLabel: "Time attack de 2 voltas",
+  formatShort: "Time attack · 2 voltas",
   series: "BSAK",
   season: "2026",
   banner: "/brand/bsak-banner.jpg",

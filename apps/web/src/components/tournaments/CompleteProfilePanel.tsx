@@ -123,7 +123,7 @@ export function CompleteProfilePanel({ reg, onDone }: Props) {
         Pagamento confirmado. Sem horário, você ainda não está no grid da classificatória.
       </p>
       <p className="mt-3 rounded-xl border border-lime/30 bg-lime/10 px-3 py-2 text-xs text-lime">
-        Leva menos de 2 minutos · nome de guerra + dados + turno 20 min
+        Leva pouco tempo · nome de guerra + dados + horário da prova
       </p>
 
       <div className="mt-4 flex gap-1.5">
@@ -194,7 +194,7 @@ export function CompleteProfilePanel({ reg, onDone }: Props) {
         {step === "agenda" ? (
           <>
             <h3 className="font-display text-2xl text-white">Escolha o turno</h3>
-            <p className="mt-1 text-sm text-silver">20 minutos · 09h às 20h</p>
+            <p className="mt-1 text-sm text-silver">Time attack · 2 voltas · 09h às 20h</p>
             <div className="mt-4 flex flex-wrap gap-2">
               {dates.map((d) => (
                 <button
@@ -270,7 +270,7 @@ export function CompleteProfilePanel({ reg, onDone }: Props) {
           {reg.phone ? (
             <a
               href={`https://wa.me/55${reg.phone.replace(/\D/g, "").replace(/^55/, "")}?text=${encodeURIComponent(
-                `BSAK ${reg.event_uf}: preciso escolher meu turno de 20 min. Link: ${typeof window !== "undefined" ? window.location.href : ""}`,
+                `BSAK ${reg.event_uf}: preciso escolher meu horário (time attack de 2 voltas). Link: ${typeof window !== "undefined" ? window.location.href : ""}`,
               )}`}
               className="text-center text-xs text-silver hover:text-lime"
               target="_blank"

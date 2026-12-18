@@ -172,7 +172,7 @@ export default function BsakTournamentPage() {
           {[
             {
               q: "O que está incluso?",
-              a: `Taxa da etapa (${formatBRL(bsak.entryFeeReais)}), turno de 20 minutos e grid digital com lembretes.`,
+              a: `Taxa da etapa (${formatBRL(bsak.entryFeeReais)}), time attack de 2 voltas e grid digital com lembretes.`,
             },
             {
               q: "Quem pode correr?",
@@ -180,7 +180,7 @@ export default function BsakTournamentPage() {
             },
             {
               q: "Quando escolho o horário?",
-              a: "Depois do pagamento. Você completa nome de guerra, dados e o turno de 20 min (09h–20h) no mesmo link.",
+              a: "Depois do pagamento. Você completa nome de guerra, dados e o horário da prova (09h–20h) no mesmo link.",
             },
             {
               q: "E a final?",

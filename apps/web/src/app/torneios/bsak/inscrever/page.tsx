@@ -512,13 +512,13 @@ function InscreverInner() {
                 O que está incluso
               </p>
               <ul className="mt-3 space-y-2 text-sm text-silver">
-                <li>· Turno de 20 minutos na classificatória {stage.uf}</li>
+                <li>· Time attack de 2 voltas na classificatória {stage.uf}</li>
                 <li>· Vaga no grid digital com countdown e lembretes</li>
                 <li>· Chance de ir à final em {bsak.finals.stage}</li>
                 <li>· Pagamento seguro · Pix ou cartão</li>
               </ul>
               <p className="mt-3 text-xs text-silver">
-                Peso mín. 60 kg · capacete obrigatório · escolha o horário após pagar
+                Time attack de 2 voltas · peso mín. 60 kg · capacete obrigatório
               </p>
             </GlassPanel>
 
