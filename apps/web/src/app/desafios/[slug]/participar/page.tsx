@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import QRCode from "qrcode";
 import { api, type Challenge } from "@/lib/api";
+import { trackBeginCheckout, trackPurchase } from "@/lib/analytics";
 import { pixCopiaECola } from "@/lib/pix";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
@@ -46,6 +47,15 @@ export default function ParticiparDesafioPage() {
   }, [authLoading, user, params.slug, router]);
 
   const feeCents = challenge?.stake_cents ?? challenge?.entry_fee_cents ?? 9900;
+
+  useEffect(() => {
+    if (!challenge) return;
+    trackBeginCheckout({
+      item_id: challenge.id,
+      item_name: challenge.title,
+      value: feeCents / 100,
+    });
+  }, [challenge, feeCents]);
   const pix = useMemo(
     () => (challenge ? pixCopiaECola(feeCents, `entry-${challenge.id}-${user?.id || ""}`) : ""),
     [challenge, feeCents, user?.id],
@@ -64,6 +74,12 @@ export default function ParticiparDesafioPage() {
     setError(null);
     try {
       await api.payJoinChallenge(challenge.slug, { method: "pix" });
+      trackPurchase({
+        transaction_id: `${challenge.id}-join`,
+        item_id: challenge.id,
+        item_name: challenge.title,
+        value: feeCents / 100,
+      });
       router.push(`/desafios/${challenge.slug}?joined=1`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível confirmar o Pix.");
@@ -84,6 +100,12 @@ export default function ParticiparDesafioPage() {
         number,
         expiry,
         cvv,
+      });
+      trackPurchase({
+        transaction_id: `${challenge.id}-join`,
+        item_id: challenge.id,
+        item_name: challenge.title,
+        value: feeCents / 100,
       });
       router.push(`/desafios/${challenge.slug}?joined=1`);
     } catch (err) {

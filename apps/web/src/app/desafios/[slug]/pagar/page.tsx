@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import QRCode from "qrcode";
 import { api, type Challenge } from "@/lib/api";
+import { trackBeginCheckout, trackPurchase } from "@/lib/analytics";
 import { pixCopiaECola } from "@/lib/pix";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
@@ -49,6 +50,15 @@ export default function PagarDesafioPage() {
   const isTopUp = Boolean(
     challenge?.creator_topup_due_cents && challenge.creator_topup_due_cents > 0,
   );
+
+  useEffect(() => {
+    if (!challenge) return;
+    trackBeginCheckout({
+      item_id: challenge.id,
+      item_name: challenge.title,
+      value: feeCents / 100,
+    });
+  }, [challenge, feeCents]);
   const pix = useMemo(
     () => (challenge ? pixCopiaECola(feeCents, challenge.id) : ""),
     [challenge, feeCents],
@@ -83,6 +93,12 @@ export default function PagarDesafioPage() {
     setError(null);
     try {
       const updated = await pay("pix");
+      trackPurchase({
+        transaction_id: updated.id,
+        item_id: updated.id,
+        item_name: updated.title,
+        value: feeCents / 100,
+      });
       router.push(`/desafios/${updated.slug}?submitted=1`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível confirmar o Pix.");
@@ -102,6 +118,12 @@ export default function PagarDesafioPage() {
         number,
         expiry,
         cvv,
+      });
+      trackPurchase({
+        transaction_id: updated.id,
+        item_id: updated.id,
+        item_name: updated.title,
+        value: feeCents / 100,
       });
       router.push(`/desafios/${updated.slug}?submitted=1`);
     } catch (err) {

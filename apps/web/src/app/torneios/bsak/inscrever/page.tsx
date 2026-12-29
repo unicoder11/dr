@@ -8,6 +8,7 @@ import {
   type TournamentEvent,
   type TournamentRegistration,
 } from "@/lib/api";
+import { trackBeginCheckout, trackEvent, trackPurchase } from "@/lib/analytics";
 import { pixCopiaECola } from "@/lib/pix";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
@@ -131,6 +132,7 @@ function InscreverInner() {
         display_name: fullName.trim(),
       });
       setUser(created);
+      trackEvent("sign_up", { method: "email", item_id: "bsak" });
       return created;
     } catch (e) {
       const msg = e instanceof Error ? e.message : "erro";
@@ -142,6 +144,7 @@ function InscreverInner() {
           display_name: fullName.trim(),
         });
         setUser(created);
+        trackEvent("sign_up", { method: "email", item_id: "bsak" });
         return created;
       }
       if (msg === "email_taken") {
@@ -173,6 +176,11 @@ function InscreverInner() {
         email: email.trim(),
       });
       setPendingReg(held);
+      trackBeginCheckout({
+        item_id: "bsak",
+        item_name: "Inscrição BSAK",
+        value: bsak.entryFeeReais,
+      });
       setStep("pagar");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível entrar.");
@@ -217,6 +225,11 @@ function InscreverInner() {
         email: email.trim(),
       });
       setPendingReg(held);
+      trackBeginCheckout({
+        item_id: "bsak",
+        item_name: "Inscrição BSAK",
+        value: bsak.entryFeeReais,
+      });
       setStep("pagar");
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Falha ao iniciar pagamento.";
@@ -253,6 +266,12 @@ function InscreverInner() {
       }
       setPendingReg(confirmed);
       setDone(true);
+      trackPurchase({
+        transaction_id: confirmed.id,
+        item_id: "bsak",
+        item_name: "Inscrição BSAK",
+        value: bsak.entryFeeReais,
+      });
       router.push(`${bsakGridHref(confirmed.id)}?welcome=1`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Falha no pagamento.");

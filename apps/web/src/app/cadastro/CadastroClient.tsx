@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { api } from "@/lib/api";
+import { trackEvent } from "@/lib/analytics";
 import { brand } from "@/lib/brand";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
@@ -178,6 +179,7 @@ export function CadastroClient() {
         setUser(session);
       }
       setDone(true);
+      trackEvent("sign_up", { method: "email" });
       window.setTimeout(() => router.push("/app"), reduce ? 400 : 1100);
     } catch (e) {
       setError(e instanceof Error ? e.message : "erro");

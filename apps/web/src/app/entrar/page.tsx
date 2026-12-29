@@ -4,6 +4,7 @@ import { FormEvent, Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { api } from "@/lib/api";
+import { trackEvent } from "@/lib/analytics";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { GlassPanel } from "@/components/ui/Glass";
@@ -37,6 +38,7 @@ function EntrarForm() {
         password: String(fd.get("password") || ""),
       });
       setUser(user);
+      trackEvent("login", { method: "email" });
       if (next.startsWith("/")) {
         router.push(next);
       } else if (user.roles.includes("admin")) {

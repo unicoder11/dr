@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import QRCode from "qrcode";
 import { api, type Booking } from "@/lib/api";
+import { trackBeginCheckout, trackPurchase } from "@/lib/analytics";
 import { pixCopiaECola } from "@/lib/pix";
 import { Button } from "@/components/ui/Button";
 
@@ -50,6 +51,15 @@ export default function PagarReservaPage() {
   );
 
   useEffect(() => {
+    if (!booking) return;
+    trackBeginCheckout({
+      item_id: booking.id,
+      item_name: "Reserva de arena",
+      value: booking.amount_cents / 100,
+    });
+  }, [booking]);
+
+  useEffect(() => {
     if (!pix) return;
     QRCode.toDataURL(pix, { margin: 1, width: 220, color: { dark: "#111111", light: "#ffffff" } })
       .then(setQr)
@@ -62,6 +72,12 @@ export default function PagarReservaPage() {
     setError(null);
     try {
       await api.payBooking(booking.id, { method: "pix" });
+      trackPurchase({
+        transaction_id: booking.id,
+        item_id: booking.id,
+        item_name: "Reserva de arena",
+        value: booking.amount_cents / 100,
+      });
       router.push("/app/reservas?status=success");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível confirmar o Pix.");
@@ -82,6 +98,12 @@ export default function PagarReservaPage() {
         number,
         expiry,
         cvv,
+      });
+      trackPurchase({
+        transaction_id: booking.id,
+        item_id: booking.id,
+        item_name: "Reserva de arena",
+        value: booking.amount_cents / 100,
       });
       router.push("/app/reservas?status=success");
     } catch (err) {
