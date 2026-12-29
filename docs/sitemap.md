@@ -117,5 +117,20 @@
 ## 5. SEO
 
 - Todas as rotas marketing + `/desafios/[id]` + `/u/[username]` com metadata Open Graph.
-- `sitemap.xml` e `robots.txt` gerados pelo Next.js.
+- `sitemap.xml` e `robots.txt` gerados pelo Next.js (`apps/web/src/app/sitemap.ts`, `robots.ts`).
 - Idioma padrão `pt-BR`.
+- Host canônico: `https://www.desafiosreais.com`.
+
+### Sitemap para Google Search Console
+
+Enviar: `https://www.desafiosreais.com/sitemap.xml`
+
+Inclui apenas URLs públicas e canônicas:
+
+- Marketing: `/`, `/sobre`, `/como-funciona`, `/modalidades`, `/arenas`, `/desafios`, `/rankings`, `/influenciadores`, `/media`, `/contato`, `/privacidade`
+- BSAK: `/torneios/bsak` e `/torneios/bsak/{UF}` em maiúsculas (`SP`, `RJ`, …)
+- Arenas publicadas: `/arenas/{slug}`
+- Desafios `published` / `in_progress` / `completed`, sem `is_demo`
+- Perfis `/u/{username}` só com sinal público (desafio, seguidor ou views)
+
+Fora do sitemap e bloqueados no `robots.txt`: `/app`, `/admin`, `/ops`, auth, checkout, inscrição BSAK e grid privado.

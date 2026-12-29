@@ -3,6 +3,7 @@ import { Anton, Montserrat } from "next/font/google";
 import { AuthProvider } from "@/components/auth/AuthProvider";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
+import { getSiteUrl } from "@/lib/site";
 import "./globals.css";
 
 const display = Anton({
@@ -24,7 +25,7 @@ export const metadata: Metadata = {
   },
   description:
     "BSAK — campeonato brasileiro de kart amador. Inscrição R$ 350, classificatória no seu estado e final em Betim/MG com R$ 700 mil garantidos.",
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
+  metadataBase: new URL(getSiteUrl()),
   openGraph: {
     title: "BSAK · R$ 700 mil garantidos",
     description: "Inscrição R$ 350 · Time attack de 2 voltas · final em Betim/MG",
