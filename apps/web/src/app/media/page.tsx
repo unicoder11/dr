@@ -1,25 +1,36 @@
-"use client";
-
-import { useEffect, useState } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { api, type LiveStream } from "@/lib/api";
 import { GlassShell } from "@/components/layout/GlassShell";
 import { PageHero } from "@/components/brand/PageHero";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { brand } from "@/lib/brand";
+import { getLiveStreams } from "@/lib/public-data";
+import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 
-export default function MediaHubPage() {
-  const [items, setItems] = useState<LiveStream[]>([]);
-  const [error, setError] = useState<string | null>(null);
+export const revalidate = 3600;
 
-  useEffect(() => {
-    api
-      .liveStreams()
-      .then(setItems)
-      .catch((e) => setError(e instanceof Error ? e.message : "erro"));
-  }, []);
+export async function generateMetadata(): Promise<Metadata> {
+  const items = await getLiveStreams();
+  return pageMetadata({
+    title: "Media & Live — DESAFIOS REAIS",
+    description: "Transmissões e highlights das arenas DESAFIOS REAIS.",
+    path: "/media",
+    image: brand.images.winners,
+    noIndex: items.length === 0,
+  });
+}
+
+export default async function MediaHubPage() {
+  const items = await getLiveStreams();
 
   return (
     <GlassShell bg={brand.images.winners}>
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Início", path: "/" },
+          { name: "Media", path: "/media" },
+        ])}
+      />
       <PageHero
         image={brand.images.winners}
         eyebrow="DR MEDIA"
@@ -27,7 +38,6 @@ export default function MediaHubPage() {
         subtitle="Transmissões e highlights das arenas."
         priority
       />
-      {error && <p className="mt-4 text-red-400">{error}</p>}
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         {items.map((ls) => (
           <article key={ls.id} className="glass-card overflow-hidden">
@@ -66,7 +76,7 @@ export default function MediaHubPage() {
           </article>
         ))}
       </div>
-      {items.length === 0 && !error && (
+      {items.length === 0 && (
         <p className="mt-8 text-silver">Nenhuma transmissão listada.</p>
       )}
     </GlassShell>

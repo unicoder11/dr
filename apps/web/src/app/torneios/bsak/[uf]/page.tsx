@@ -1,17 +1,26 @@
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { Button } from "@/components/ui/Button";
 import { GlassPanel } from "@/components/ui/Glass";
 import { GlassShell } from "@/components/layout/GlassShell";
 import {
   bsak,
   bsakInscreverHref,
+  bsakStageHref,
   formatBRL,
   getBsakStageByUf,
   qualifierPrizeForUf,
 } from "@/lib/bsak";
+import {
+  bsakStageAnswer,
+  bsakStageFaqs,
+  bsakStageJsonLd,
+  neighboringStages,
+} from "@/lib/bsak-seo";
+import { breadcrumbJsonLd, faqJsonLd, pageMetadata } from "@/lib/seo";
 
 type Props = { params: Promise<{ uf: string }> };
 
@@ -22,22 +31,38 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { uf } = await params;
   const stage = getBsakStageByUf(uf);
-  if (!stage) return { title: "Etapa BSAK" };
-  return {
-    title: `BSAK ${stage.uf} — ${stage.stage}`,
-    description: `Classificatória BSAK em ${stage.stage}: ${stage.dates}. Inscrição ${formatBRL(bsak.entryFeeReais)}.`,
-  };
+  if (!stage) return { title: "Etapa BSAK", robots: { index: false, follow: false } };
+  return pageMetadata({
+    title: `BSAK ${stage.uf} — kart amador em ${stage.stage}`,
+    description: bsakStageAnswer(stage),
+    path: bsakStageHref(stage.uf),
+    image: bsak.banner,
+  });
 }
 
 export default async function BsakStagePage({ params }: Props) {
   const { uf } = await params;
   const stage = getBsakStageByUf(uf);
   if (!stage) notFound();
+  if (uf !== stage.uf) permanentRedirect(bsakStageHref(stage.uf));
 
   const prize = qualifierPrizeForUf(stage.uf);
+  const faqs = bsakStageFaqs(stage);
+  const neighbors = neighboringStages(stage.uf);
+  const answer = bsakStageAnswer(stage);
 
   return (
     <GlassShell bg={bsak.banner}>
+      <JsonLd data={bsakStageJsonLd(stage)} />
+      <JsonLd data={faqJsonLd(faqs)} />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Início", path: "/" },
+          { name: "BSAK", path: "/torneios/bsak" },
+          { name: stage.stage, path: bsakStageHref(stage.uf) },
+        ])}
+      />
+
       <section className="relative overflow-hidden rounded-2xl border border-white/10">
         <div className="relative min-h-[240px] w-full md:min-h-[300px]">
           <Image
@@ -61,6 +86,13 @@ export default async function BsakStagePage({ params }: Props) {
           <p className="mt-1 text-sm text-silver">Janela · {stage.datesShort}</p>
         </div>
       </section>
+
+      <GlassPanel className="mt-4 !rounded-2xl p-5 md:p-8">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-lime">
+          Resposta rápida
+        </p>
+        <p className="mt-3 max-w-3xl text-sm leading-relaxed text-silver md:text-base">{answer}</p>
+      </GlassPanel>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         <Stat label="Inscrição" value={formatBRL(bsak.entryFeeReais)} hint="taxa da etapa" />
@@ -110,6 +142,40 @@ export default async function BsakStagePage({ params }: Props) {
           </ul>
         </GlassPanel>
       ) : null}
+
+      <GlassPanel className="mt-4 !rounded-2xl p-5 md:p-8">
+        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-lime">FAQ</p>
+        <h2 className="mt-2 font-display text-3xl text-white">Etapa {stage.stage}</h2>
+        <ul className="mt-5 space-y-4">
+          {faqs.map((item) => (
+            <li key={item.q} className="border-b border-white/10 pb-4 last:border-0">
+              <p className="font-display text-xl text-white">{item.q}</p>
+              <p className="mt-1.5 text-sm text-silver">{item.a}</p>
+            </li>
+          ))}
+        </ul>
+      </GlassPanel>
+
+      <GlassPanel className="mt-4 !rounded-2xl p-5 md:p-8">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-lime">
+          Outras etapas
+        </p>
+        <div className="mt-4 flex flex-wrap gap-3">
+          {neighbors.prev ? (
+            <Button href={bsakStageHref(neighbors.prev.uf)} variant="ghost">
+              ← {neighbors.prev.stage}
+            </Button>
+          ) : null}
+          {neighbors.next ? (
+            <Button href={bsakStageHref(neighbors.next.uf)} variant="ghost">
+              {neighbors.next.stage} →
+            </Button>
+          ) : null}
+          <Button href="/torneios/bsak" variant="ghost">
+            Calendário BSAK
+          </Button>
+        </div>
+      </GlassPanel>
 
       <p className="mt-4 text-sm text-silver">
         <Link href="/torneios/bsak" className="hover:text-lime">

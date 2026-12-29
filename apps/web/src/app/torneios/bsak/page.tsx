@@ -1,23 +1,72 @@
 import Image from "next/image";
+import Link from "next/link";
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { Button } from "@/components/ui/Button";
 import { GlassPanel } from "@/components/ui/Glass";
 import { GlassShell } from "@/components/layout/GlassShell";
 import { BsakAgenda } from "@/components/tournaments/BsakAgenda";
 import { brand } from "@/lib/brand";
-import { bsak, formatBRL } from "@/lib/bsak";
+import { bsak, bsakStageHref, formatBRL } from "@/lib/bsak";
+import { breadcrumbJsonLd, faqJsonLd, pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+const BSAK_FAQ = [
+  {
+    q: "O que está incluso?",
+    a: `Taxa da etapa (${formatBRL(bsak.entryFeeReais)}), time attack de 2 voltas e grid digital com lembretes.`,
+  },
+  {
+    q: "Quem pode correr?",
+    a: "Amadores com peso corporal mínimo de 60 kg. Capacete e equipamento de segurança no dia da prova.",
+  },
+  {
+    q: "Quando escolho o horário?",
+    a: "Depois do pagamento. Você completa nome de guerra, dados e o horário da prova (09h–20h) no mesmo link.",
+  },
+  {
+    q: "E a final?",
+    a: `${bsak.finals.slots} classificados disputam Betim/MG em ${bsak.finals.datesLabel}, com R$ 700 mil garantidos.`,
+  },
+];
+
+export const metadata: Metadata = pageMetadata({
   title: "BSAK — Série Brasileira de Kart Amador",
   description:
     "BSAK 700K garantido: classificatórias estaduais, finais em Betim/MG e inscrição por etapa.",
-};
+  path: "/torneios/bsak",
+  image: bsak.banner,
+});
 
 const totalSlots = bsak.classificatorias.reduce((acc, row) => acc + row.slots, 0);
 
 export default function BsakTournamentPage() {
   return (
     <GlassShell bg={bsak.banner}>
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "SportsEvent",
+          name: `${bsak.fullNamePt} ${bsak.season}`,
+          description:
+            "Campeonato brasileiro de kart amador com classificatórias estaduais e final em Betim/MG.",
+          sport: "Karting",
+          startDate: bsak.classificatorias[0]?.sessionDates[0],
+          endDate: "2026-07-11",
+          location: {
+            "@type": "Place",
+            name: bsak.finals.stage,
+            address: { "@type": "PostalAddress", addressCountry: "BR" },
+          },
+          organizer: { "@type": "Organization", name: "DESAFIOS REAIS" },
+        }}
+      />
+      <JsonLd data={faqJsonLd(BSAK_FAQ)} />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Início", path: "/" },
+          { name: "BSAK", path: "/torneios/bsak" },
+        ])}
+      />
       <section className="relative overflow-hidden rounded-2xl border border-white/10">
         <div className="relative aspect-[3/1] min-h-[220px] w-full md:min-h-[280px]">
           <Image
@@ -67,6 +116,26 @@ export default function BsakTournamentPage() {
       <div className="mt-6">
         <BsakAgenda />
       </div>
+
+      <GlassPanel className="mt-4 !rounded-2xl p-5 md:p-8">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-lime">
+          Etapas por estado
+        </p>
+        <h2 className="mt-2 font-display text-3xl text-white">Páginas das classificatórias</h2>
+        <ul className="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {bsak.classificatorias.map((stage) => (
+            <li key={stage.uf}>
+              <Link
+                href={bsakStageHref(stage.uf)}
+                className="block rounded-xl border border-white/10 px-4 py-3 text-sm text-silver hover:border-lime hover:text-lime"
+              >
+                {stage.stage} · {stage.uf}
+                <span className="mt-1 block text-xs text-silver/80">{stage.datesShort}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </GlassPanel>
 
       <GlassPanel className="mt-4 !rounded-2xl p-5 md:p-8">
         <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-lime">Como funciona</p>

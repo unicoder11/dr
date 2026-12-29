@@ -4,7 +4,15 @@ import { GlassShell } from "@/components/layout/GlassShell";
 import { PageHero } from "@/components/brand/PageHero";
 import { brand } from "@/lib/brand";
 
-export const metadata = { title: "Sobre" };
+import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = pageMetadata({
+  title: "Sobre a DESAFIOS REAIS",
+  description:
+    "DESAFIOS REAIS conecta o digital ao presencial: pessoas, arenas e competição real de kart amador.",
+  path: "/sobre",
+});
 
 export default function SobrePage() {
   return (

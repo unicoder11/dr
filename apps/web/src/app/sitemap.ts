@@ -1,5 +1,7 @@
 import type { MetadataRoute } from "next";
 import { bsak, bsakStageHref } from "@/lib/bsak";
+import { modalityPages } from "@/lib/modalities";
+import { getLiveStreams, getRankings } from "@/lib/public-data";
 import { fetchPublicJson, getSiteUrl } from "@/lib/site";
 
 type ArenaRow = { slug: string; is_published?: boolean };
@@ -55,13 +57,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }),
     entry("/arenas", { lastModified: now, changeFrequency: "weekly", priority: 0.7 }),
     entry("/desafios", { lastModified: now, changeFrequency: "daily", priority: 0.8 }),
-    entry("/rankings", { lastModified: now, changeFrequency: "daily", priority: 0.7 }),
     entry("/influenciadores", {
       lastModified: now,
       changeFrequency: "weekly",
       priority: 0.5,
     }),
-    entry("/media", { lastModified: now, changeFrequency: "weekly", priority: 0.4 }),
     entry("/contato", { lastModified: now, changeFrequency: "yearly", priority: 0.4 }),
     entry("/privacidade", {
       lastModified: now,
@@ -78,11 +78,31 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }),
   );
 
-  const [arenas, challenges, influencers] = await Promise.all([
+  const [arenas, challenges, influencers, rankings, streams] = await Promise.all([
     fetchPublicJson<ArenaRow[]>("/api/v1/arenas"),
     fetchPublicJson<ChallengeRow[]>("/api/v1/challenges"),
     fetchPublicJson<InfluencerRow[]>("/api/v1/influencers"),
+    getRankings(),
+    getLiveStreams(),
   ]);
+
+  const modalityPagesEntries: MetadataRoute.Sitemap = modalityPages.map((item) =>
+    entry(`/modalidades/${item.slug}`, {
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.7,
+    }),
+  );
+
+  const rankingPages: MetadataRoute.Sitemap =
+    rankings.length > 0
+      ? [entry("/rankings", { lastModified: now, changeFrequency: "daily", priority: 0.7 })]
+      : [];
+
+  const mediaPages: MetadataRoute.Sitemap =
+    streams.length > 0
+      ? [entry("/media", { lastModified: now, changeFrequency: "weekly", priority: 0.4 })]
+      : [];
 
   const arenaPages: MetadataRoute.Sitemap = (arenas ?? [])
     .filter((arena) => arena.slug && arena.is_published !== false)
@@ -109,8 +129,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }),
     );
 
-  // Quality gate: skip empty/test profiles. Profile HTML is still client-rendered,
-  // so only creators with a public signal enter the sitemap.
+  // Quality gate: skip empty/test profiles. Only creators with a public signal
+  // enter the sitemap.
   const profilePages: MetadataRoute.Sitemap = (influencers ?? [])
     .filter(
       (row) =>
@@ -130,8 +150,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     ...staticPages,
     ...stagePages,
+    ...modalityPagesEntries,
     ...arenaPages,
     ...challengePages,
+    ...rankingPages,
+    ...mediaPages,
     ...profilePages,
   ];
 }

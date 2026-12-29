@@ -1,4 +1,11 @@
-export const metadata = { title: "Privacidade" };
+import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = pageMetadata({
+  title: "Privacidade",
+  description: "Política de privacidade da DESAFIOS REAIS.",
+  path: "/privacidade",
+});
 
 export default function PrivacidadePage() {
   return (

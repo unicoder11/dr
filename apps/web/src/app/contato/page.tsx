@@ -3,7 +3,14 @@ import { GlassShell } from "@/components/layout/GlassShell";
 import { PageHero } from "@/components/brand/PageHero";
 import { brand } from "@/lib/brand";
 
-export const metadata = { title: "Contato" };
+import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = pageMetadata({
+  title: "Contato",
+  description: "Parcerias, imprensa e operação das arenas DESAFIOS REAIS.",
+  path: "/contato",
+});
 
 export default function ContatoPage() {
   return (

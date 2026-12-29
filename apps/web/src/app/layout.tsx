@@ -3,6 +3,8 @@ import { Anton, Montserrat } from "next/font/google";
 import { AuthProvider } from "@/components/auth/AuthProvider";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { organizationJsonLd } from "@/lib/seo";
 import { getSiteUrl } from "@/lib/site";
 import "./globals.css";
 
@@ -50,6 +52,7 @@ export default function RootLayout({
   return (
     <html lang="pt-BR">
       <body className={`${display.variable} ${body.variable} font-body antialiased bg-racing text-white`}>
+        <JsonLd data={organizationJsonLd()} />
         <AuthProvider>
           <SiteHeader />
           <main>{children}</main>

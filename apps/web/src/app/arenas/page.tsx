@@ -1,31 +1,39 @@
-"use client";
-
-import { useEffect, useState } from "react";
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { api, type Arena } from "@/lib/api";
 import { GlassShell } from "@/components/layout/GlassShell";
 import { PageHero } from "@/components/brand/PageHero";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { brand } from "@/lib/brand";
+import { getArenas } from "@/lib/public-data";
+import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
+
+export const revalidate = 3600;
+
+export const metadata: Metadata = pageMetadata({
+  title: "Arenas — DR Arena",
+  description:
+    "Arenas publicadas da DESAFIOS REAIS: pista, clubhouse e operação para kart e gravity.",
+  path: "/arenas",
+  image: brand.images.clubhouse,
+});
 
 const arenaArt: Record<string, string> = {
   "super-mountain-kart": brand.images.clubhouse,
   "dr-urban-circuit": brand.images.sunset,
 };
 
-export default function ArenasPage() {
-  const [items, setItems] = useState<Arena[]>([]);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    api
-      .arenas()
-      .then(setItems)
-      .catch((e) => setError(e instanceof Error ? e.message : "erro"));
-  }, []);
+export default async function ArenasPage() {
+  const items = await getArenas();
 
   return (
     <GlassShell bg={brand.images.clubhouse}>
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Início", path: "/" },
+          { name: "Arenas", path: "/arenas" },
+        ])}
+      />
       <PageHero
         image={brand.images.clubhouse}
         eyebrow="DR ARENAS"
@@ -34,7 +42,6 @@ export default function ArenasPage() {
         priority
       />
       <div className="mt-4 grid gap-4 md:grid-cols-2">
-        {error && <p className="text-red-400">{error}</p>}
         {items.map((a) => (
           <Link
             key={a.id}
@@ -43,7 +50,7 @@ export default function ArenasPage() {
           >
             <Image
               src={arenaArt[a.slug] || brand.images.sunset}
-              alt=""
+              alt={a.name}
               fill
               className="object-cover transition duration-700 group-hover:scale-105"
               sizes="(max-width: 768px) 100vw, 50vw"
@@ -63,9 +70,7 @@ export default function ArenasPage() {
             </div>
           </Link>
         ))}
-        {items.length === 0 && !error && (
-          <p className="text-silver">Nenhuma arena publicada.</p>
-        )}
+        {items.length === 0 && <p className="text-silver">Nenhuma arena publicada.</p>}
       </div>
     </GlassShell>
   );

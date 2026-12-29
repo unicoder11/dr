@@ -25,6 +25,15 @@ export function SiteFooter() {
           <Link href="/como-funciona" className="hover:text-lime">
             Como funciona
           </Link>
+          <Link href="/modalidades" className="hover:text-lime">
+            Modalidades
+          </Link>
+          <Link href="/arenas" className="hover:text-lime">
+            Arenas
+          </Link>
+          <Link href="/desafios" className="hover:text-lime">
+            Desafios
+          </Link>
           <Link href="/torneios/bsak#agenda" className="hover:text-lime">
             BSAK · Inscrever-se
           </Link>

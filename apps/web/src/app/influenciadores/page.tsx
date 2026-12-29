@@ -1,26 +1,34 @@
-"use client";
-
-import { useEffect, useState } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { api, type InfluencerRow } from "@/lib/api";
 import { GlassPanel } from "@/components/ui/Glass";
 import { GlassShell } from "@/components/layout/GlassShell";
 import { PageHero } from "@/components/brand/PageHero";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { brand } from "@/lib/brand";
+import { getInfluencers } from "@/lib/public-data";
+import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 
-export default function InfluenciadoresPage() {
-  const [items, setItems] = useState<InfluencerRow[]>([]);
-  const [error, setError] = useState<string | null>(null);
+export const revalidate = 3600;
 
-  useEffect(() => {
-    api
-      .influencers()
-      .then(setItems)
-      .catch((e) => setError(e instanceof Error ? e.message : "erro"));
-  }, []);
+export const metadata: Metadata = pageMetadata({
+  title: "Influenciadores — creators DESAFIOS REAIS",
+  description:
+    "Creators e influenciadores da DESAFIOS REAIS, com score de seguidores, indicações e desafios publicados.",
+  path: "/influenciadores",
+  image: brand.images.lounge,
+});
+
+export default async function InfluenciadoresPage() {
+  const items = await getInfluencers();
 
   return (
     <GlassShell bg={brand.images.lounge}>
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Início", path: "/" },
+          { name: "Influenciadores", path: "/influenciadores" },
+        ])}
+      />
       <PageHero
         image={brand.images.lounge}
         eyebrow="CREATORS"
@@ -29,7 +37,6 @@ export default function InfluenciadoresPage() {
         priority
       />
       <GlassPanel className="mt-4 overflow-hidden p-5 md:p-7">
-        {error && <p className="mb-4 text-red-400">{error}</p>}
         <div className="overflow-x-auto rounded-2xl border border-white/10">
           <table className="min-w-full text-left text-sm">
             <thead className="bg-black/40 text-silver">

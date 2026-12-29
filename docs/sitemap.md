@@ -127,10 +127,14 @@ Enviar: `https://www.desafiosreais.com/sitemap.xml`
 
 Inclui apenas URLs públicas e canônicas:
 
-- Marketing: `/`, `/sobre`, `/como-funciona`, `/modalidades`, `/arenas`, `/desafios`, `/rankings`, `/influenciadores`, `/media`, `/contato`, `/privacidade`
+- Marketing: `/`, `/sobre`, `/como-funciona`, `/modalidades`, `/arenas`, `/desafios`, `/influenciadores`, `/contato`, `/privacidade`
 - BSAK: `/torneios/bsak` e `/torneios/bsak/{UF}` em maiúsculas (`SP`, `RJ`, …)
+- Modalidades com página própria: `/modalidades/super-mountain-kart`, `/modalidades/gravity-kart`
 - Arenas publicadas: `/arenas/{slug}`
 - Desafios `published` / `in_progress` / `completed`, sem `is_demo`
+- `/rankings` só entra se houver classificação
+- `/media` só entra se houver transmissão
 - Perfis `/u/{username}` só com sinal público (desafio, seguidor ou views)
+- GEO: `/llms.txt`
 
 Fora do sitemap e bloqueados no `robots.txt`: `/app`, `/admin`, `/ops`, auth, checkout, inscrição BSAK e grid privado.

@@ -5,7 +5,15 @@ import { GlassShell } from "@/components/layout/GlassShell";
 import { PageHero } from "@/components/brand/PageHero";
 import { brand } from "@/lib/brand";
 
-export const metadata = { title: "Como funciona" };
+import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = pageMetadata({
+  title: "Como funciona",
+  description:
+    "Do convite digital à linha de chegada: conta, desafio, reserva na arena, resultado oficial e ranking.",
+  path: "/como-funciona",
+});
 
 const steps = [
   {

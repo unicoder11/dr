@@ -1,44 +1,46 @@
-"use client";
-
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { api, type Arena, type Challenge } from "@/lib/api";
+import { notFound } from "next/navigation";
 import { BookingWidget } from "@/components/booking/BookingWidget";
 import { ChallengeCard } from "@/components/challenge/ChallengeCard";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { Button } from "@/components/ui/Button";
+import { getArena, getArenas, getChallenges } from "@/lib/public-data";
+import { absoluteUrl, breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 
-export default function ArenaDetailPage() {
-  const params = useParams<{ slug: string }>();
-  const [arena, setArena] = useState<Arena | null>(null);
-  const [challenges, setChallenges] = useState<Challenge[]>([]);
-  const [error, setError] = useState<string | null>(null);
+type Props = { params: Promise<{ slug: string }> };
 
-  useEffect(() => {
-    api
-      .arena(params.slug)
-      .then(async (a) => {
-        setArena(a);
-        const list = await api.challenges({ arena: a.slug });
-        setChallenges(list);
-      })
-      .catch((e) => setError(e instanceof Error ? e.message : "erro"));
-  }, [params.slug]);
+export const revalidate = 3600;
 
-  if (error && !arena) {
-    return (
-      <div className="mx-auto max-w-lg px-6 py-28 text-center">
-        <p className="text-red-400">{error}</p>
-        <Button href="/arenas" className="mt-6" variant="ghost">
-          Voltar
-        </Button>
-      </div>
-    );
-  }
+export async function generateStaticParams() {
+  const arenas = await getArenas();
+  return arenas.map((arena) => ({ slug: arena.slug }));
+}
 
-  if (!arena) {
-    return <div className="px-6 py-28 text-center text-silver">Carregando...</div>;
-  }
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  const arena = await getArena(slug);
+  if (!arena) return { title: "Arena", robots: { index: false, follow: false } };
+  const address =
+    arena.address && typeof arena.address === "object"
+      ? (arena.address as Record<string, string>)
+      : {};
+  const place = [address.city, address.state].filter(Boolean).join(" · ");
+  return pageMetadata({
+    title: `${arena.name}${place ? ` — ${place}` : ""}`,
+    description:
+      arena.description ||
+      `Arena ${arena.name} da DESAFIOS REAIS. Reserve bateria e veja desafios publicados.`,
+    path: `/arenas/${arena.slug}`,
+    noIndex: arena.is_published === false,
+  });
+}
+
+export default async function ArenaDetailPage({ params }: Props) {
+  const { slug } = await params;
+  const arena = await getArena(slug);
+  if (!arena) notFound();
+  const challenges = await getChallenges({ arena: arena.slug });
 
   const address =
     arena.address && typeof arena.address === "object"
@@ -47,6 +49,28 @@ export default function ArenaDetailPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-6 py-28">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "SportsActivityLocation",
+          name: arena.name,
+          description: arena.description,
+          url: absoluteUrl(`/arenas/${arena.slug}`),
+          address: {
+            "@type": "PostalAddress",
+            addressLocality: address.city,
+            addressRegion: address.state,
+            addressCountry: address.country || "BR",
+          },
+        }}
+      />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Início", path: "/" },
+          { name: "Arenas", path: "/arenas" },
+          { name: arena.name, path: `/arenas/${arena.slug}` },
+        ])}
+      />
       <p className="text-xs uppercase tracking-widest text-lime">DR ARENA</p>
       <h1 className="mt-2 font-display text-5xl text-white md:text-6xl">{arena.name}</h1>
       <p className="mt-4 max-w-2xl text-silver">{arena.description}</p>
@@ -58,12 +82,13 @@ export default function ArenaDetailPage() {
 
       <div className="mt-6 flex flex-wrap gap-2">
         {(arena.modalities || []).map((m) => (
-          <span
+          <Link
             key={m.id}
+            href={`/modalidades/${m.slug}`}
             className="rounded-sm border border-lime/30 px-3 py-1 text-xs text-lime"
           >
             {m.name}
-          </span>
+          </Link>
         ))}
       </div>
 
@@ -83,6 +108,11 @@ export default function ArenaDetailPage() {
             Ver todos →
           </Link>
         </div>
+      </div>
+      <div className="mt-10">
+        <Button href="/arenas" variant="ghost">
+          Voltar às arenas
+        </Button>
       </div>
     </div>
   );
