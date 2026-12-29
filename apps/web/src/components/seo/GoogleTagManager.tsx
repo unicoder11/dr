@@ -1,0 +1,33 @@
+export const GTM_ID = "GTM-K7V7RQMG";
+
+export function GoogleTagManager() {
+  return (
+    <>
+      <script
+        async
+        src={`https://www.googletagmanager.com/gtm.js?id=${GTM_ID}`}
+      />
+      <script
+        dangerouslySetInnerHTML={{
+          __html: `window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());`,
+        }}
+      />
+    </>
+  );
+}
+
+export function GoogleTagManagerNoscript() {
+  return (
+    <noscript>
+      <iframe
+        src={`https://www.googletagmanager.com/ns.html?id=${GTM_ID}`}
+        height="0"
+        width="0"
+        style={{ display: "none", visibility: "hidden" }}
+        title="Google Tag Manager"
+      />
+    </noscript>
+  );
+}
