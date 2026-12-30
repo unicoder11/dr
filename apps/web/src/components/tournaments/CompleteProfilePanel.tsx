@@ -6,6 +6,7 @@ import { ptBR } from "date-fns/locale";
 import { Button } from "@/components/ui/Button";
 import { GlassPanel } from "@/components/ui/Glass";
 import { api, type TournamentRegistration, type TournamentTimeSlot } from "@/lib/api";
+import { friendlyError } from "@/lib/errors";
 import {
   bsakEventSlug,
   formatSlotRange,
@@ -85,14 +86,7 @@ export function CompleteProfilePanel({ reg, onDone }: Props) {
       });
       onDone(updated);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "erro";
-      setError(
-        msg === "slot_taken"
-          ? "Horário ocupado. Escolha outro."
-          : msg === "weight_too_low"
-            ? "Peso mínimo: 60 kg."
-            : msg,
-      );
+      setError(friendlyError(e));
     } finally {
       setBusy(false);
     }

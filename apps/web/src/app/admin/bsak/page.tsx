@@ -7,6 +7,7 @@ import {
   api,
   type TournamentAdminSummary,
   type TournamentRegistration,
+  type TournamentWaitlistEntry,
 } from "@/lib/api";
 import { bsak, bsakUfs, formatBRL, getBsakStageByUf } from "@/lib/bsak";
 
@@ -25,6 +26,7 @@ function BsakAdmin() {
   const [search, setSearch] = useState("");
   const [rows, setRows] = useState<TournamentRegistration[]>([]);
   const [summary, setSummary] = useState<TournamentAdminSummary | null>(null);
+  const [waitlist, setWaitlist] = useState<TournamentWaitlistEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -32,6 +34,13 @@ function BsakAdmin() {
     const t = window.setTimeout(() => setSearch(query.trim()), 250);
     return () => window.clearTimeout(t);
   }, [query]);
+
+  useEffect(() => {
+    api
+      .adminTournamentWaitlist()
+      .then(setWaitlist)
+      .catch((e) => setError(e instanceof Error ? e.message : "erro"));
+  }, []);
 
   useEffect(() => {
     setLoading(true);
@@ -113,15 +122,19 @@ function BsakAdmin() {
         .map(csvEscape)
         .join(","),
     );
-    const blob = new Blob([[header.join(","), ...lines].join("\n")], {
-      type: "text/csv;charset=utf-8",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `bsak-inscricoes${uf ? `-${uf}` : ""}${status ? `-${status}` : ""}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv(`bsak-inscricoes${uf ? `-${uf}` : ""}${status ? `-${status}` : ""}.csv`, [
+      header.join(","),
+      ...lines,
+    ]);
+  }
+
+  function exportWaitlist() {
+    downloadCsv("bsak-lista-de-espera.csv", [
+      "criado_em,uf,nome,email,telefone,origem",
+      ...waitlist.map((w) =>
+        [w.created_at, w.uf, w.full_name, w.email, w.phone, w.source].map(csvEscape).join(","),
+      ),
+    ]);
   }
 
   return (
@@ -344,6 +357,54 @@ function BsakAdmin() {
           </table>
         </AdminTable>
       </section>
+
+      <section className="mt-6">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="font-display text-2xl text-white">Lista de espera</h2>
+            <p className="text-sm text-silver">{waitlist.length} contatos</p>
+          </div>
+          <button
+            type="button"
+            onClick={exportWaitlist}
+            disabled={waitlist.length === 0}
+            className="rounded-full border border-white/20 px-4 py-2 text-sm font-semibold text-white transition hover:border-lime hover:text-lime disabled:opacity-40"
+          >
+            Exportar lista
+          </button>
+        </div>
+        <AdminTable>
+          <table className="min-w-full text-left text-sm">
+            <thead className="bg-white/5 text-silver">
+              <tr>
+                {["Quando", "UF", "Nome", "Contato", "Origem"].map((h) => (
+                  <th key={h} className="px-4 py-3 font-medium">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {waitlist.slice(0, 100).map((w) => (
+                <tr key={w.id} className="border-t border-white/10 text-silver">
+                  <td className="whitespace-nowrap px-4 py-3">
+                    {new Date(w.created_at).toLocaleString("pt-BR")}
+                  </td>
+                  <td className="px-4 py-3 font-semibold text-lime">{w.uf}</td>
+                  <td className="px-4 py-3 text-white">{w.full_name}</td>
+                  <td className="px-4 py-3">
+                    {w.email} · {w.phone}
+                  </td>
+                  <td className="px-4 py-3">{w.source || "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </AdminTable>
+        {waitlist.length > 100 ? (
+          <p className="mt-2 text-xs text-silver">Mostrando os 100 mais recentes. O CSV traz todos.</p>
+        ) : null}
+      </section>
     </AdminShell>
   );
 }
@@ -383,6 +444,16 @@ function Filter({
   );
 }
 
+function downloadCsv(name: string, lines: string[]) {
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 function formatCents(cents: number) {
   return (cents / 100).toLocaleString("pt-BR", {
     style: "currency",
@@ -391,7 +462,8 @@ function formatCents(cents: number) {
 }
 
 function csvEscape(value: string | number) {
-  const s = String(value ?? "");
+  // Nome e e-mail vêm de formulário público: não deixar a planilha ler como fórmula.
+  const s = String(value ?? "").replace(/^[=+\-@\t\r]/, "'$&");
   if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   return s;
 }

@@ -6,6 +6,8 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/desafiosreais/dr/apps/api/internal/auth"
@@ -110,6 +112,73 @@ func (h AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	token, user, err := h.Identity.Login(r.Context(), req.Email, req.Password, r.UserAgent(), r.RemoteAddr)
 	if err != nil {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid_credentials"})
+		return
+	}
+	h.setSessionCookie(w, token)
+	writeJSON(w, http.StatusOK, user)
+}
+
+// RequestMagicLink responde sempre igual para não revelar quais e-mails têm conta.
+func (h AuthHandler) RequestMagicLink(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Email string `json:"email"`
+		Next  string `json:"next"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_json"})
+		return
+	}
+	if h.Mailer == nil || !h.Mailer.Enabled() {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "email_unavailable"})
+		return
+	}
+	// Em segundo plano: o tempo de resposta também não pode revelar a conta.
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		token, user, err := h.Identity.CreateLoginToken(ctx, req.Email)
+		if err != nil {
+			if !errors.Is(err, identity.ErrNotFound) {
+				log.Printf("magic link: %v", err)
+			}
+			return
+		}
+		frag := url.Values{"token": {token}}
+		if safeNext(req.Next) {
+			frag.Set("next", req.Next)
+		}
+		// O token vai no fragmento: não chega a logs de servidor nem ao Referer.
+		link := strings.TrimRight(h.SiteURL, "/") + "/entrar/link#" + frag.Encode()
+		if err := h.Mailer.SendAction(ctx, user.Email, resend.Action{
+			Subject: "Seu link de acesso",
+			Name:    user.DisplayName,
+			Lines:   []string{"Toque no botão para entrar na sua conta, sem senha. O link vale por 30 minutos e só funciona uma vez."},
+			Button:  "Entrar",
+			URL:     link,
+			Footer:  "Se você não pediu este acesso, ignore este e-mail.",
+		}); err != nil {
+			log.Printf("magic link email: %v", err)
+		}
+	}()
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func safeNext(next string) bool {
+	return len(next) < 300 && strings.HasPrefix(next, "/") &&
+		!strings.HasPrefix(next, "//") && !strings.Contains(next, "\\")
+}
+
+func (h AuthHandler) ConsumeMagicLink(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Token string `json:"token"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Token == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_json"})
+		return
+	}
+	token, user, err := h.Identity.LoginWithToken(r.Context(), req.Token, r.UserAgent(), r.RemoteAddr)
+	if err != nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "link_expired"})
 		return
 	}
 	h.setSessionCookie(w, token)

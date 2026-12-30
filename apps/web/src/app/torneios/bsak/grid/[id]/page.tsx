@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { trackPurchase } from "@/lib/analytics";
+import { friendlyError } from "@/lib/errors";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { GlassPanel } from "@/components/ui/Glass";
@@ -162,7 +164,7 @@ const PREVIEW_REG: TournamentRegistration = {
   slot_ends_at: new Date(
     Date.now() + 1000 * 60 * 60 * 24 * 47 + 1000 * 60 * 60 * 9 + 1000 * 60 * 20,
   ).toISOString(),
-  event_slug: "bsak-2026-am",
+  event_slug: bsakEventSlug("AM"),
   event_uf: "AM",
   event_stage_name: "Amazonas",
   event_dates_label: "15–18 e 22–24 FEV",
@@ -173,7 +175,7 @@ const PREVIEW_REG: TournamentRegistration = {
 const PREVIEW_PULSE: TournamentStagePulse = {
   uf: "AM",
   stage_name: "Amazonas",
-  slug: "bsak-2026-am",
+  slug: bsakEventSlug("AM"),
   paid_count: 48,
   callsigns: [
     "Dotti",
@@ -204,6 +206,7 @@ export default function BsakGridPage() {
   const [now, setNow] = useState(() => Date.now());
   const [wow, setWow] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [checks, setChecks] = useState<Record<ChecklistKey, boolean>>({
     docs: false,
     weight: false,
@@ -229,8 +232,62 @@ export default function BsakGridPage() {
         const key = row.event_slug || bsakEventSlug(row.event_uf || "");
         return api.tournamentStagePulse(key).then(setPulse).catch(() => null);
       })
-      .catch((e) => setError(e instanceof Error ? e.message : "erro"));
+      .catch((e) =>
+        setError(
+          e instanceof Error && e.message === "not_found"
+            ? "Essa vaga não está na sua conta."
+            : friendlyError(e),
+        ),
+      );
   }, [authLoading, user, id, isPreview]);
+
+  // Volta do Mercado Pago: confere o pagamento até o webhook chegar.
+  const pendingId = reg?.payment_status === "pending" ? reg.id : null;
+  useEffect(() => {
+    const search = new URLSearchParams(window.location.search);
+    if (!pendingId || !search.has("payment")) return;
+    const paymentId = search.get("payment_id") || undefined;
+    let tries = 0;
+    let stopped = false;
+    let timer = 0;
+    setChecking(true);
+    const check = async () => {
+      const row = await (paymentId
+        ? api.confirmTournamentPay(pendingId, paymentId).catch(() => null)
+        : api.myTournamentRegistration(pendingId).catch(() => null));
+      if (stopped) return;
+      if (row?.payment_status === "paid") {
+        setReg(row);
+        setChecking(false);
+        return;
+      }
+      if (++tries >= 30) {
+        setChecking(false);
+        return;
+      }
+      timer = window.setTimeout(check, 5000);
+    };
+    void check();
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+  }, [pendingId]);
+
+  // Compra medida só com pagamento confirmado pela API, uma vez por inscrição.
+  useEffect(() => {
+    if (isPreview || reg?.payment_status !== "paid") return;
+    if (!new URLSearchParams(window.location.search).has("payment")) return;
+    const key = `bsak-purchase-${reg.id}`;
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, "1");
+    trackPurchase({
+      transaction_id: reg.id,
+      item_id: "bsak",
+      item_name: "Inscrição BSAK",
+      value: reg.fee_cents / 100,
+    });
+  }, [reg, isPreview]);
 
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 1000);
@@ -354,7 +411,7 @@ export default function BsakGridPage() {
     ctx.fillRect(0, 0, 1080, 1920);
     ctx.fillStyle = "#c7f000";
     ctx.font = "700 42px sans-serif";
-    ctx.fillText("BSAK 2026", 80, 220);
+    ctx.fillText(`BSAK ${bsak.season}`, 80, 220);
     ctx.fillStyle = "#ffffff";
     ctx.font = "800 96px sans-serif";
     ctx.fillText(reg.callsign || reg.full_name || "PILOTO", 80, 360);
@@ -379,7 +436,8 @@ export default function BsakGridPage() {
       `Estou no grid BSAK ${reg.event_uf}!`,
       `Nome de guerra: ${reg.callsign || reg.full_name}`,
       `Piloto #${gridNo} · ${formatSlotRange(reg.slot_starts_at, reg.slot_ends_at)}`,
-      typeof window !== "undefined" ? window.location.href : "",
+      // O grid é privado; quem recebe precisa cair na página pública da etapa.
+      `Vem também: ${window.location.origin}${bsakStageHref(reg.event_uf || "")}?ref=piloto`,
     ]
       .filter(Boolean)
       .join("\n");
@@ -455,7 +513,7 @@ export default function BsakGridPage() {
         <GlassPanel className="mx-auto max-w-lg !rounded-2xl p-7 text-center">
           <h1 className="font-display text-4xl text-white">Inscrição não encontrada</h1>
           <p className="mt-3 text-silver">
-            {error === "not_found" ? "Essa vaga não está na sua conta." : error}
+            {error}
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Button href="/app">Minha área</Button>
@@ -620,13 +678,19 @@ export default function BsakGridPage() {
             </div>
           ) : (
             <div className="relative mt-8 rounded-2xl border border-amber-300/40 bg-amber-400/10 px-5 py-5">
-              <p className="font-display text-2xl text-amber-200">Aguardando pagamento</p>
-              <p className="mt-2 text-sm text-silver">
-                Finalize o Pix ou cartão para travar a vaga e entrar no grid.
+              <p className="font-display text-2xl text-amber-200">
+                {checking ? "Conferindo seu pagamento…" : "Aguardando pagamento"}
               </p>
-              <Button href={bsakInscreverHref(reg.event_uf || "")} className="mt-4">
-                Continuar pagamento
-              </Button>
+              <p className="mt-2 text-sm text-silver">
+                {checking
+                  ? "Se você já pagou, não pague de novo. A confirmação costuma levar poucos instantes."
+                  : "Se você já pagou, avisaremos por e-mail assim que a confirmação chegar. Se ainda não, finalize para garantir a vaga."}
+              </p>
+              {!checking ? (
+                <Button href={bsakInscreverHref(reg.event_uf || "")} className="mt-4">
+                  Continuar pagamento
+                </Button>
+              ) : null}
             </div>
           )}
         </div>
@@ -656,7 +720,7 @@ export default function BsakGridPage() {
                   Card do piloto
                 </p>
                 <div className="mt-4 rounded-2xl border border-white/10 bg-gradient-to-br from-lime/25 to-black/60 p-5">
-                  <p className="text-[10px] uppercase tracking-[0.28em] text-lime">BSAK 2026</p>
+                  <p className="text-[10px] uppercase tracking-[0.28em] text-lime">BSAK {bsak.season}</p>
                   <p className="mt-2 font-display text-4xl text-white">
                     {reg.callsign || "Piloto"}
                   </p>

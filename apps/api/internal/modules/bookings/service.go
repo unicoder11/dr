@@ -32,6 +32,16 @@ type Service struct {
 	siteURL   string
 	appEnv    string
 	p2pOff    bool
+
+	externalPrefix  string
+	externalPayment func(context.Context, mercadopago.Payment, json.RawMessage) error
+}
+
+// WithPaymentRoute encaminha pagamentos cuja external_reference começa com prefix.
+func (s *Service) WithPaymentRoute(prefix string, fn func(context.Context, mercadopago.Payment, json.RawMessage) error) *Service {
+	s.externalPrefix = prefix
+	s.externalPayment = fn
+	return s
 }
 
 func NewService(db *pgxpool.Pool, mp *mercadopago.Client, publicURL, siteURL, appEnv string, p2pOff bool) *Service {
@@ -325,6 +335,9 @@ func (s *Service) HandleMPWebhook(ctx context.Context, paymentID string) error {
 	}
 	if pay.ExternalReference == "" {
 		return ErrInvalidInput
+	}
+	if s.externalPayment != nil && strings.HasPrefix(pay.ExternalReference, s.externalPrefix) {
+		return s.externalPayment(ctx, pay, raw)
 	}
 	bookingID, err := uuid.Parse(pay.ExternalReference)
 	if err != nil {

@@ -1,6 +1,8 @@
 import {
   bsak,
+  bsakFinalsPrizePool,
   formatBRL,
+  isStageOpen,
   qualifierPrizeForUf,
   type BsakStage,
 } from "@/lib/bsak";
@@ -25,15 +27,65 @@ export function bsakStageAnswer(stage: BsakStage) {
   const prizeText = prize
     ? ` A premiação da etapa soma ${formatBRL(prize.total)}.`
     : "";
-  return `A classificatória BSAK em ${stage.stage} (${stage.uf}) acontece em ${stage.dates}. A inscrição custa ${formatBRL(bsak.entryFeeReais)} e a etapa libera ${stage.slots} vagas para a final em ${bsak.finals.stage}.${prizeText}`;
+  if (!isStageOpen(stage)) {
+    return `As inscrições da classificatória BSAK ${bsak.season} em ${stage.stage} (${stage.uf}), marcada para ${stage.dates}, estão encerradas. Entre na lista de espera, sem custo, para receber as datas da próxima temporada.`;
+  }
+  return `A classificatória BSAK em ${stage.stage} (${stage.uf}) acontece em ${stage.dates} de ${bsak.season}. A inscrição custa ${formatBRL(bsak.entryFeeReais)} e a etapa libera ${stage.slots} vagas para a final em ${bsak.finals.stage}.${prizeText}`;
+}
+
+const CLOSED_FAQ = [
+  {
+    q: "Quando é a próxima temporada?",
+    a: "As datas e os locais ainda não foram definidos. Quem está na lista de espera recebe o aviso por e-mail.",
+  },
+  {
+    q: "A lista de espera tem custo?",
+    a: "Não. Ela também não garante vaga: é um aviso para você se inscrever quando as vendas abrirem.",
+  },
+  {
+    q: "Quem pode correr?",
+    a: `Na temporada ${bsak.season}, pilotos amadores com peso corporal mínimo de 60 kg, com capacete e equipamento de segurança.`,
+  },
+  {
+    q: "Como funciona o campeonato?",
+    a: `Na temporada ${bsak.season}, o formato era uma classificatória por estado em time attack de 2 voltas, com vagas para a final em ${bsak.finals.stage}.`,
+  },
+];
+
+/** FAQ da home e da página do BSAK. */
+export function bsakFaqs(open: boolean) {
+  if (!open) return CLOSED_FAQ;
+  return [
+    {
+      q: "O que está incluso na inscrição?",
+      a: `Os ${formatBRL(bsak.entryFeeReais)} cobrem a taxa da etapa, o time attack de 2 voltas e a vaga no grid digital com acompanhamento.`,
+    },
+    {
+      q: "Quem pode correr?",
+      a: "Pilotos amadores com peso corporal mínimo de 60 kg. Capacete e equipamento de segurança são obrigatórios no dia.",
+    },
+    {
+      q: "Quando escolho o horário?",
+      a: "Logo depois do pagamento. As provas vão das 09h às 20h.",
+    },
+    {
+      q: "E se eu não classificar?",
+      a: "Você corre sua etapa e disputa a premiação do estado. A final é para os classificados.",
+    },
+    {
+      q: "Como é dividida a premiação?",
+      a: `São R$ 700 mil no total: ${formatBRL(bsakFinalsPrizePool)} na final em ${bsak.finals.stage} e ${formatBRL(bsak.qualifierPrizePool)} somando todas as etapas estaduais.`,
+    },
+  ];
 }
 
 export function bsakStageFaqs(stage: BsakStage) {
   const prize = qualifierPrizeForUf(stage.uf);
+  if (!isStageOpen(stage)) return CLOSED_FAQ;
   return [
     {
       q: `Quando é a etapa BSAK em ${stage.stage}?`,
-      a: `A janela da classificatória de ${stage.stage} é ${stage.dates} (${stage.datesShort}).`,
+      a: `A janela da classificatória de ${stage.stage} é ${stage.dates} de ${bsak.season}.`,
     },
     {
       q: `Quanto custa a inscrição em ${stage.uf}?`,
@@ -81,13 +133,17 @@ export function bsakStageJsonLd(stage: BsakStage) {
       "@type": "Organization",
       name: "DESAFIOS REAIS",
     },
-    offers: {
-      "@type": "Offer",
-      price: bsak.entryFeeReais,
-      priceCurrency: "BRL",
-      availability: "https://schema.org/InStock",
-      url: `https://www.desafiosreais.com/torneios/bsak/${stage.uf}`,
-    },
+    ...(isStageOpen(stage)
+      ? {
+          offers: {
+            "@type": "Offer",
+            price: bsak.entryFeeReais,
+            priceCurrency: "BRL",
+            availability: "https://schema.org/InStock",
+            url: `https://www.desafiosreais.com/torneios/bsak/${stage.uf}`,
+          },
+        }
+      : {}),
     ...(prize
       ? {
           award: `${formatBRL(prize.total)} na etapa estadual`,

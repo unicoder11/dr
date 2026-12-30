@@ -1,8 +1,11 @@
-import { bsak, formatBRL } from "@/lib/bsak";
+import { bsak, bsakFinalsPrizePool, formatBRL, isSeasonOpen } from "@/lib/bsak";
 import { modalityPages } from "@/lib/modalities";
 import { absoluteUrl } from "@/lib/seo";
 
+export const revalidate = 3600;
+
 export function GET() {
+  const open = isSeasonOpen();
   const stages = bsak.classificatorias
     .map(
       (stage) =>
@@ -32,14 +35,14 @@ DESAFIOS REAIS conecta desafios digitais a provas presenciais. O campeonato em d
 ## Modalidades
 ${modalities}
 
-## Etapas BSAK ${bsak.season}
+## Etapas BSAK ${bsak.season}${open ? "" : " (inscrições encerradas; lista de espera aberta para a próxima temporada)"}
 ${stages}
 
 ## Fatos oficiais
 - Formato da classificatória: ${bsak.formatLabel}
 - Inscrição: ${formatBRL(bsak.entryFeeReais)}
 - Finais: ${bsak.finals.datesLabel} · ${bsak.finals.stage} · ${bsak.finals.slots} pilotos
-- Premiação garantida divulgada: R$ 700 mil
+- Premiação divulgada em ${bsak.season}: R$ 700 mil no total, sendo ${formatBRL(bsakFinalsPrizePool)} na final e ${formatBRL(bsak.qualifierPrizePool)} nas etapas
 
 ## Contato
 - ${absoluteUrl("/contato")}

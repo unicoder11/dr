@@ -130,15 +130,7 @@ func (s *Service) Login(ctx context.Context, email, password, userAgent, ip stri
 		return "", User{}, ErrInvalidCredentials
 	}
 
-	token, tokenHash, err := auth.NewSessionToken()
-	if err != nil {
-		return "", User{}, err
-	}
-	expires := time.Now().UTC().Add(30 * 24 * time.Hour)
-	_, err = s.db.Exec(ctx, `
-		INSERT INTO sessions (id, user_id, token_hash, expires_at, user_agent, ip)
-		VALUES ($1, $2, $3, $4, $5, $6)
-	`, uuid.New(), id, tokenHash, expires, userAgent, ip)
+	token, err = s.openSession(ctx, id, userAgent, ip)
 	if err != nil {
 		return "", User{}, err
 	}

@@ -6,6 +6,8 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 import { trackEvent } from "@/lib/analytics";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { MagicLinkButton } from "@/components/auth/MagicLinkButton";
+import { friendlyError } from "@/lib/errors";
 import { Button } from "@/components/ui/Button";
 import { GlassPanel } from "@/components/ui/Glass";
 import { GlassShell } from "@/components/layout/GlassShell";
@@ -24,6 +26,7 @@ function EntrarForm() {
   const params = useSearchParams();
   const { setUser } = useAuth();
   const next = params.get("next") || "";
+  const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -34,7 +37,7 @@ function EntrarForm() {
     const fd = new FormData(e.currentTarget);
     try {
       const user = await api.login({
-        email: String(fd.get("email") || ""),
+        email,
         password: String(fd.get("password") || ""),
       });
       setUser(user);
@@ -47,7 +50,7 @@ function EntrarForm() {
         router.push("/app");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "erro");
+      setError(friendlyError(err));
     } finally {
       setLoading(false);
     }
@@ -63,6 +66,9 @@ function EntrarForm() {
             Email
             <input
               name="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
               type="email"
               required
               className="mt-1 w-full rounded-full border border-white/15 bg-black/30 px-4 py-2.5 text-white outline-none focus:border-lime"
@@ -72,6 +78,7 @@ function EntrarForm() {
             Senha
             <input
               name="password"
+              autoComplete="current-password"
               type="password"
               required
               className="mt-1 w-full rounded-full border border-white/15 bg-black/30 px-4 py-2.5 text-white outline-none focus:border-lime"
@@ -82,6 +89,10 @@ function EntrarForm() {
             {loading ? "Entrando..." : "Entrar"}
           </Button>
         </form>
+        <div className="mt-5 border-t border-white/10 pt-5">
+          <p className="mb-3 text-center text-sm text-silver">Esqueceu ou não criou uma senha?</p>
+          <MagicLinkButton email={email} next={next || undefined} />
+        </div>
         <p className="mt-6 text-center text-sm text-silver">
           Novo por aqui?{" "}
           <Link href="/cadastro" className="font-semibold text-lime hover:brightness-110">

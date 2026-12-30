@@ -5,7 +5,17 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { api, type TournamentRegistration } from "@/lib/api";
-import { bsak, bsakGridHref, bsakInscreverHref, bsakStageHref, formatBRL } from "@/lib/bsak";
+import {
+  bsak,
+  bsakGridHref,
+  bsakInscreverHref,
+  bsakSignupHref,
+  bsakStageHref,
+  formatBRL,
+  getBsakStageByUf,
+  isSeasonOpen,
+  isStageOpen,
+} from "@/lib/bsak";
 
 export default function AppHubPage() {
   const { user, loading, logout } = useAuth();
@@ -38,7 +48,11 @@ export default function AppHubPage() {
   }
 
   const paidRegs = regs.filter((r) => r.payment_status === "paid");
-  const pendingRegs = regs.filter((r) => r.payment_status === "pending");
+  // Pendências de etapas encerradas não podem mais ser pagas.
+  const pendingRegs = regs.filter((r) => {
+    const stage = getBsakStageByUf(r.event_uf || "");
+    return r.payment_status === "pending" && stage && isStageOpen(stage);
+  });
 
   return (
     <div className="mx-auto max-w-4xl px-6 py-28">
@@ -61,8 +75,8 @@ export default function AppHubPage() {
             </p>
             <h2 className="mt-2 font-display text-3xl text-white">Campeonato amador</h2>
           </div>
-          <Button href="/#agenda" variant="ghost" className="!text-xs">
-            Nova inscrição
+          <Button href={bsakSignupHref} variant="ghost" className="!text-xs">
+            {isSeasonOpen() ? "Nova inscrição" : "Lista de espera"}
           </Button>
         </div>
         {pendingRegs.length > 0 ? (
@@ -97,7 +111,9 @@ export default function AppHubPage() {
           <p className={`text-sm text-silver ${pendingRegs.length > 0 ? "mt-4" : "mt-4"}`}>
             {pendingRegs.length > 0
               ? "Nenhuma inscrição confirmada ainda. Conclua o pagamento acima."
-              : `Você ainda não está inscrito em nenhuma etapa. Escolha seu estado e pague ${formatBRL(bsak.entryFeeReais)}.`}
+              : isSeasonOpen()
+                ? `Você ainda não está inscrito em nenhuma etapa. Escolha seu estado e pague ${formatBRL(bsak.entryFeeReais)}.`
+                : "As inscrições desta temporada estão encerradas. Entre na lista de espera da próxima."}
           </p>
         ) : (
           <ul className="mt-5 space-y-3">

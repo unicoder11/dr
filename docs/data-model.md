@@ -189,7 +189,7 @@ erDiagram
 |--------|------|-------|
 | id | uuid PK | |
 | modality_id | uuid FK | NULL = geral |
-| season | text | ex. `2026` |
+| season | text | ex. `2027` |
 | user_id | uuid FK | |
 | points | int | |
 | wins | int | |

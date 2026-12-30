@@ -42,9 +42,16 @@ func main() {
 		log.Printf("warn: DATABASE_URL empty — auth routes need DB")
 	}
 
+	tournamentSvc := httpapi.NewTournaments(cfg, pool)
+	workers, stopWorkers := context.WithCancel(ctx)
+	defer stopWorkers()
+	if cfg.CheckoutReminders && pool != nil {
+		go tournamentSvc.RunReminders(workers)
+	}
+
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.NewRouter(cfg, pool),
+		Handler:           httpapi.NewRouter(cfg, pool, tournamentSvc),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
@@ -58,6 +65,7 @@ func main() {
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
 	<-stop
+	stopWorkers()
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

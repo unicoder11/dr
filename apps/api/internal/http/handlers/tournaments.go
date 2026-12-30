@@ -53,11 +53,7 @@ func (h TournamentsHandler) Availability(w http.ResponseWriter, r *http.Request)
 }
 
 type tournamentPayBody struct {
-	Method     string  `json:"method"`
-	Holder     string  `json:"holder"`
-	Number     string  `json:"number"`
-	Expiry     string  `json:"expiry"`
-	CVV        string  `json:"cvv"`
+	Source     string  `json:"source"`
 	FullName   string  `json:"full_name"`
 	Callsign   string  `json:"callsign"`
 	CPF        string  `json:"cpf"`
@@ -79,17 +75,12 @@ func (h TournamentsHandler) RegisterAndPay(w http.ResponseWriter, r *http.Reques
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_json"})
 		return
 	}
-	method := strings.ToLower(strings.TrimSpace(body.Method))
-	if method != "pix" && method != "card" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_input"})
-		return
-	}
 	// Lean checkout: nome + telefone + e-mail only. Slot/profile after payment.
 	reg, err := h.Svc.RegisterHold(r.Context(), actor, r.PathValue("idOrSlug"), tournaments.RegistrationInput{
-		Method:   method,
 		FullName: body.FullName,
 		Phone:    body.Phone,
 		Email:    body.Email,
+		Source:   body.Source,
 	})
 	if err != nil {
 		mapTournamentErr(w, err)
@@ -99,11 +90,7 @@ func (h TournamentsHandler) RegisterAndPay(w http.ResponseWriter, r *http.Reques
 }
 
 type tournamentConfirmBody struct {
-	Method string `json:"method"`
-	Holder string `json:"holder"`
-	Number string `json:"number"`
-	Expiry string `json:"expiry"`
-	CVV    string `json:"cvv"`
+	PaymentID string `json:"payment_id"`
 }
 
 func (h TournamentsHandler) ConfirmPay(w http.ResponseWriter, r *http.Request) {
@@ -122,27 +109,40 @@ func (h TournamentsHandler) ConfirmPay(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_json"})
 		return
 	}
-	method := strings.ToLower(strings.TrimSpace(body.Method))
-	last4 := ""
-	if method == "card" {
-		digits := onlyDigits(body.Number)
-		if len(digits) < 13 || len(body.CVV) < 3 || strings.TrimSpace(body.Holder) == "" || strings.TrimSpace(body.Expiry) == "" {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_card"})
-			return
-		}
-		if len(digits) >= 4 {
-			last4 = digits[len(digits)-4:]
-		}
-	} else if method != "pix" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_input"})
-		return
-	}
-	reg, err := h.Svc.ConfirmPay(r.Context(), actor, regID, method, last4)
+	reg, err := h.Svc.ConfirmPay(r.Context(), actor, regID, strings.TrimSpace(body.PaymentID))
 	if err != nil {
 		mapTournamentErr(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, reg)
+}
+
+func (h TournamentsHandler) JoinWaitlist(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		UF       string `json:"uf"`
+		FullName string `json:"full_name"`
+		Email    string `json:"email"`
+		Phone    string `json:"phone"`
+		Source   string `json:"source"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_json"})
+		return
+	}
+	if err := h.Svc.JoinWaitlist(r.Context(), tournaments.WaitlistInput(body)); err != nil {
+		mapTournamentErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func (h TournamentsHandler) AdminWaitlist(w http.ResponseWriter, r *http.Request) {
+	list, err := h.Svc.AdminWaitlist(r.Context())
+	if err != nil {
+		mapTournamentErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, list)
 }
 
 func (h TournamentsHandler) ListMine(w http.ResponseWriter, r *http.Request) {
@@ -255,6 +255,12 @@ func mapTournamentErr(w http.ResponseWriter, err error) {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "already_registered"})
 	case errors.Is(err, tournaments.ErrEventClosed):
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "event_closed"})
+	case errors.Is(err, tournaments.ErrEventFull):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "event_full"})
+	case errors.Is(err, tournaments.ErrPaymentPending):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "payment_pending"})
+	case errors.Is(err, tournaments.ErrPaymentsUnavailable):
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "payments_unavailable"})
 	case errors.Is(err, tournaments.ErrSlotTaken):
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "slot_taken"})
 	case errors.Is(err, tournaments.ErrWeightLow):

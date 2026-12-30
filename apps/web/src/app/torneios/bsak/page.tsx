@@ -7,39 +7,36 @@ import { GlassPanel } from "@/components/ui/Glass";
 import { GlassShell } from "@/components/layout/GlassShell";
 import { BsakAgenda } from "@/components/tournaments/BsakAgenda";
 import { brand } from "@/lib/brand";
-import { bsak, bsakStageHref, formatBRL } from "@/lib/bsak";
+import { SupportLink } from "@/components/layout/SupportLink";
+import {
+  bsak,
+  bsakFinalsPrizePool,
+  bsakSignupHref,
+  bsakStageHref,
+  formatBRL,
+  isSeasonOpen,
+} from "@/lib/bsak";
+import { bsakFaqs } from "@/lib/bsak-seo";
 import { breadcrumbJsonLd, faqJsonLd, pageMetadata } from "@/lib/seo";
 
-const BSAK_FAQ = [
-  {
-    q: "O que está incluso?",
-    a: `Taxa da etapa (${formatBRL(bsak.entryFeeReais)}), time attack de 2 voltas e grid digital com lembretes.`,
-  },
-  {
-    q: "Quem pode correr?",
-    a: "Amadores com peso corporal mínimo de 60 kg. Capacete e equipamento de segurança no dia da prova.",
-  },
-  {
-    q: "Quando escolho o horário?",
-    a: "Depois do pagamento. Você completa nome de guerra, dados e o horário da prova (09h–20h) no mesmo link.",
-  },
-  {
-    q: "E a final?",
-    a: `${bsak.finals.slots} classificados disputam Betim/MG em ${bsak.finals.datesLabel}, com R$ 700 mil garantidos.`,
-  },
-];
+export const revalidate = 3600;
 
-export const metadata: Metadata = pageMetadata({
-  title: "BSAK — Série Brasileira de Kart Amador",
-  description:
-    "BSAK 700K garantido: classificatórias estaduais, finais em Betim/MG e inscrição por etapa.",
-  path: "/torneios/bsak",
-  image: bsak.banner,
-});
+export function generateMetadata(): Metadata {
+  return pageMetadata({
+    title: "BSAK — Série Brasileira de Kart Amador",
+    description: isSeasonOpen()
+      ? `R$ 700 mil em prêmios: classificatórias estaduais, final em ${bsak.finals.stage} e inscrição de ${formatBRL(bsak.entryFeeReais)} por etapa.`
+      : "Campeonato brasileiro de kart amador. Entre na lista de espera da próxima temporada.",
+    path: "/torneios/bsak",
+    image: bsak.banner,
+  });
+}
 
 const totalSlots = bsak.classificatorias.reduce((acc, row) => acc + row.slots, 0);
 
 export default function BsakTournamentPage() {
+  const open = isSeasonOpen();
+  const faqs = bsakFaqs(open);
   return (
     <GlassShell bg={bsak.banner}>
       <JsonLd
@@ -51,7 +48,7 @@ export default function BsakTournamentPage() {
             "Campeonato brasileiro de kart amador com classificatórias estaduais e final em Betim/MG.",
           sport: "Karting",
           startDate: bsak.classificatorias[0]?.sessionDates[0],
-          endDate: "2026-07-11",
+          endDate: `${bsak.season}-07-11`,
           location: {
             "@type": "Place",
             name: bsak.finals.stage,
@@ -60,7 +57,7 @@ export default function BsakTournamentPage() {
           organizer: { "@type": "Organization", name: "DESAFIOS REAIS" },
         }}
       />
-      <JsonLd data={faqJsonLd(BSAK_FAQ)} />
+      <JsonLd data={faqJsonLd(faqs)} />
       <JsonLd
         data={breadcrumbJsonLd([
           { name: "Início", path: "/" },
@@ -86,20 +83,31 @@ export default function BsakTournamentPage() {
           </p>
           <h1 className="mt-2 max-w-3xl font-display text-4xl uppercase leading-[0.95] tracking-wide text-white md:text-6xl lg:text-7xl">
             {bsak.name}
-            <span className="block text-lime">{bsak.guaranteed}</span>
+            <span className="block text-lime">
+              {open ? bsak.tagline : "Próxima temporada"}
+            </span>
           </h1>
           <p className="mt-3 max-w-xl text-sm text-silver md:text-base">
-            {bsak.fullNamePt}. Inscrição {formatBRL(bsak.entryFeeReais)} por etapa · finais com{" "}
-            {bsak.finals.slots} pilotos em {bsak.finals.stage}.
+            {open
+              ? `${bsak.fullNamePt}. Inscrição de ${formatBRL(bsak.entryFeeReais)} por etapa e final com ${bsak.finals.slots} pilotos em ${bsak.finals.stage}.`
+              : `${bsak.fullNamePt}. As inscrições de ${bsak.season} estão encerradas. Entre na lista de espera e receba as próximas datas.`}
           </p>
           <div className="mt-5">
-            <Button href="#agenda">Escolher estado e inscrever-se</Button>
+            <Button href={bsakSignupHref}>
+              {open ? `Inscrever-se · ${formatBRL(bsak.entryFeeReais)}` : "Entrar na lista de espera"}
+            </Button>
           </div>
         </div>
       </section>
 
+      {!open ? (
+        <p className="mt-6 px-1 text-sm text-silver">
+          Abaixo, os números anunciados para a temporada {bsak.season}. Os da próxima ainda serão
+          definidos.
+        </p>
+      ) : null}
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Em prêmios" value="R$ 700 mil" hint="garantidos" />
+        <Stat label="Em prêmios" value="R$ 700 mil" hint="etapas + final" />
         <Stat label="Inscrição" value={formatBRL(bsak.entryFeeReais)} hint="por etapa estadual" />
         <Stat
           label="Classificatórias"
@@ -141,8 +149,9 @@ export default function BsakTournamentPage() {
         <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-lime">Como funciona</p>
         <h2 className="mt-2 font-display text-3xl text-white md:text-4xl">De seu estado à final</h2>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-silver md:text-base">
-          Corra nas classificatórias pelo Brasil, garanta uma das {totalSlots} vagas para a final e
-          dispute o prêmio de {bsak.tagline.toLowerCase()}.
+          Corra na classificatória do seu estado e dispute uma das {totalSlots} vagas para a final.
+          São {formatBRL(bsakFinalsPrizePool)} em prêmios na final e{" "}
+          {formatBRL(bsak.qualifierPrizePool)} nas etapas.
         </p>
         <ol className="mt-8 grid gap-6 md:grid-cols-3">
           {[
@@ -238,24 +247,7 @@ export default function BsakTournamentPage() {
         <p className="text-xs font-semibold uppercase tracking-[0.22em] text-lime">FAQ</p>
         <h2 className="mt-2 font-display text-3xl text-white">Antes de se inscrever</h2>
         <ul className="mt-5 space-y-4">
-          {[
-            {
-              q: "O que está incluso?",
-              a: `Taxa da etapa (${formatBRL(bsak.entryFeeReais)}), time attack de 2 voltas e grid digital com lembretes.`,
-            },
-            {
-              q: "Quem pode correr?",
-              a: "Amadores com peso corporal mínimo de 60 kg. Capacete e equipamento de segurança no dia da prova.",
-            },
-            {
-              q: "Quando escolho o horário?",
-              a: "Depois do pagamento. Você completa nome de guerra, dados e o horário da prova (09h–20h) no mesmo link.",
-            },
-            {
-              q: "E a final?",
-              a: `${bsak.finals.slots} classificados disputam Betim/MG em ${bsak.finals.datesLabel}, com R$ 700 mil garantidos.`,
-            },
-          ].map((item) => (
+          {faqs.map((item) => (
             <li key={item.q} className="border-b border-white/10 pb-4 last:border-0">
               <p className="font-display text-xl text-white">{item.q}</p>
               <p className="mt-1.5 text-sm text-silver">{item.a}</p>
@@ -267,19 +259,20 @@ export default function BsakTournamentPage() {
       <GlassPanel className="mt-4 !rounded-2xl p-5 md:flex md:items-center md:justify-between md:gap-6 md:p-8">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-lime">
-            Pronto para correr
+            {open ? "Pronto para correr" : "Próxima temporada"}
           </p>
-          <h2 className="mt-2 font-display text-3xl text-white">Escolha sua etapa agora</h2>
+          <h2 className="mt-2 font-display text-3xl text-white">
+            {open ? "Escolha sua etapa agora" : "Entre na lista de espera"}
+          </h2>
           <p className="mt-2 max-w-lg text-sm text-silver">
-            Pague com nome, telefone e e-mail. Depois complete o turno e acompanhe em Minhas
-            inscrições.
+            {open
+              ? "Inscreva-se com nome, WhatsApp e e-mail. Depois do pagamento você escolhe o horário."
+              : "Deixe seu contato e avisamos quando a próxima temporada tiver data e local."}
           </p>
         </div>
         <div className="mt-5 flex flex-wrap gap-3 md:mt-0 md:shrink-0">
-          <Button href="#agenda">Ver etapas</Button>
-          <Button href="/#faq" variant="ghost">
-            FAQ rápido
-          </Button>
+          <Button href={bsakSignupHref}>{open ? "Inscrever-se" : "Entrar na lista"}</Button>
+          <SupportLink className="self-center text-sm" />
         </div>
       </GlassPanel>
 

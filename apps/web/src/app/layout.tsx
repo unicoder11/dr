@@ -7,6 +7,7 @@ import {
   GoogleTagManager,
   GoogleTagManagerNoscript,
 } from "@/components/seo/GoogleTagManager";
+import { SourceCapture } from "@/components/seo/SourceCapture";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { organizationJsonLd } from "@/lib/seo";
 import { getSiteUrl } from "@/lib/site";
@@ -30,11 +31,11 @@ export const metadata: Metadata = {
     template: "%s · DESAFIOS REAIS",
   },
   description:
-    "BSAK — campeonato brasileiro de kart amador. Inscrição R$ 350, classificatória no seu estado e final em Betim/MG com R$ 700 mil garantidos.",
+    "BSAK, o campeonato brasileiro de kart amador: classificatória no seu estado e final nacional.",
   metadataBase: new URL(getSiteUrl()),
   openGraph: {
-    title: "BSAK · R$ 700 mil garantidos",
-    description: "Inscrição R$ 350 · Time attack de 2 voltas · final em Betim/MG",
+    title: "BSAK · kart amador",
+    description: "Classificatória no seu estado e final nacional.",
     images: [{ url: "/brand/diogo-305.jpg" }],
   },
   icons: {
@@ -60,6 +61,7 @@ export default function RootLayout({
       </head>
       <body className={`${display.variable} ${body.variable} font-body antialiased bg-racing text-white`}>
         <GoogleTagManagerNoscript />
+        <SourceCapture />
         <JsonLd data={organizationJsonLd()} />
         <AuthProvider>
           <SiteHeader />

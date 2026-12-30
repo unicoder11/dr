@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { brand } from "@/lib/brand";
 import { useAuth, userInitials } from "@/components/auth/AuthProvider";
 import { api } from "@/lib/api";
+import { bsakSignupHref, isSeasonOpen } from "@/lib/bsak";
 
 const links = [
   { href: "/#agenda", label: "Etapas" },
@@ -19,6 +20,7 @@ const INSCRICOES_HREF = "/app#inscricoes";
 
 export function SiteHeader() {
   const pathname = usePathname();
+  const signupLabel = isSeasonOpen() ? "Inscrever-se" : "Lista de espera";
   const { user, loading } = useAuth();
   const [open, setOpen] = useState(false);
   const [hasInscricao, setHasInscricao] = useState(false);
@@ -125,10 +127,10 @@ export function SiteHeader() {
                 Entrar
               </Link>
               <Link
-                href="/#agenda"
+                href={bsakSignupHref}
                 className="lime-gradient-btn rounded-full px-3 py-2 text-xs font-semibold transition hover:brightness-110 sm:px-4 sm:text-sm"
               >
-                Inscrever-se
+                {signupLabel}
               </Link>
             </>
           )}
@@ -188,11 +190,11 @@ export function SiteHeader() {
                   </span>
                 </Link>
                 <Link
-                  href="/#agenda"
+                  href={bsakSignupHref}
                   onClick={() => setOpen(false)}
                   className="hover:text-white"
                 >
-                  Nova inscrição BSAK
+                  {signupLabel} · BSAK
                 </Link>
               </>
             ) : (
@@ -200,8 +202,8 @@ export function SiteHeader() {
                 <Link href="/entrar" onClick={() => setOpen(false)} className="hover:text-white">
                   Entrar
                 </Link>
-                <Link href="/#agenda" onClick={() => setOpen(false)} className="text-lime">
-                  Inscrever-se · BSAK
+                <Link href={bsakSignupHref} onClick={() => setOpen(false)} className="text-lime">
+                  {signupLabel} · BSAK
                 </Link>
               </>
             )}

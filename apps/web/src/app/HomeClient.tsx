@@ -2,51 +2,48 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { Button } from "@/components/ui/Button";
+import { SupportLink } from "@/components/layout/SupportLink";
 import { GlassPanel } from "@/components/ui/Glass";
 import { ScrollProgress } from "@/components/motion/ScrollProgress";
 import { BsakAgenda } from "@/components/tournaments/BsakAgenda";
+import { UfPicker } from "@/components/tournaments/UfPicker";
 import { brand } from "@/lib/brand";
 import {
   bsak,
+  bsakFinalsPrizePool,
   bsakInscreverHref,
+  bsakSignupHref,
   formatBRL,
   getBsakStageByUf,
+  isSeasonOpen,
+  isStageOpen,
   qualifierPrizeForUf,
 } from "@/lib/bsak";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
-const FAQ = [
-  {
-    q: "O que está incluso na inscrição?",
-    a: "Taxa da classificatória, time attack de 2 voltas no kartódromo da etapa e vaga no grid digital com acompanhamento.",
-  },
-  {
-    q: "Quem pode correr?",
-    a: "Pilotos amadores com peso corporal mínimo de 60 kg. Capacete e equipamento de segurança são obrigatórios no dia.",
-  },
-  {
-    q: "Como funciona o horário?",
-    a: "Você paga agora e escolhe o horário da prova (09h–20h) depois. Pode completar nome de guerra e dados no mesmo link.",
-  },
-  {
-    q: "E se eu não classificar?",
-    a: "Você ainda corre sua etapa estadual, disputa a premiação local e fica com a experiência — a final em Betim é para os classificados.",
-  },
-];
-
-export function HomeClient() {
+export function HomeClient({ faqs }: { faqs: { q: string; a: string }[] }) {
   const [uf, setUf] = useState<string>("");
   const stage = useMemo(() => (uf ? getBsakStageByUf(uf) : undefined), [uf]);
   const prize = stage ? qualifierPrizeForUf(stage.uf) : undefined;
 
-  const ctaHref = stage ? bsakInscreverHref(stage.uf) : "#agenda";
-  const ctaLabel = stage
-    ? `Inscrever-me em ${stage.uf} · ${formatBRL(bsak.entryFeeReais)}`
-    : `Inscrever-se · ${formatBRL(bsak.entryFeeReais)}`;
+  const seasonOpen = isSeasonOpen();
+
+  // A barra fixa só aparece depois do hero, que já tem o mesmo botão.
+  const [pastHero, setPastHero] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setPastHero(window.scrollY > window.innerHeight * 0.8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  const open = stage ? isStageOpen(stage) : seasonOpen;
+  const ctaHref = stage ? bsakInscreverHref(stage.uf) : bsakSignupHref;
+  const ctaLabel = open
+    ? `Inscrever-me${stage ? ` em ${stage.uf}` : ""} · ${formatBRL(bsak.entryFeeReais)}`
+    : `Lista de espera${stage ? ` · ${stage.uf}` : ""}`;
 
   return (
     <div className="relative min-h-[100svh] overflow-hidden">
@@ -85,24 +82,27 @@ export function HomeClient() {
 
               <div className="relative z-10 flex h-full min-h-[78svh] flex-col justify-end p-5 pb-8 md:min-h-[78vh] md:p-10 md:pb-12">
                 <p className="text-xs font-semibold uppercase tracking-[0.22em] text-lime">
-                  BSAK by Desafios Reais · {bsak.season}
+                  BSAK {bsak.season} · kart amador
                 </p>
-                <h1 className="mt-3 max-w-3xl font-display text-[2.75rem] uppercase leading-[0.9] tracking-wide text-white sm:text-5xl md:text-7xl">
-                  {bsak.name}
-                  <span className="mt-1 block text-lime">Amador. De verdade.</span>
+                <h1 className="mt-3 max-w-md font-display text-4xl uppercase leading-none tracking-wide text-white md:text-5xl">
+                  Corra no seu estado.
+                  <span className="mt-1 block text-lime">
+                    {seasonOpen ? "Dispute R$ 700 mil em prêmios." : "Saiba a próxima data antes."}
+                  </span>
                 </h1>
                 <p className="mt-4 max-w-lg text-base font-medium leading-snug text-white/90 md:text-lg">
-                  Time attack de 2 voltas. Classifique no seu estado. Dispute{" "}
-                  <span className="text-lime">R$ 700 mil</span> na final em{" "}
-                  {bsak.finals.stage}.
+                  {seasonOpen
+                    ? `Faça seu melhor tempo em 2 voltas, classifique e vá para a final em ${bsak.finals.stage}.`
+                    : `As inscrições de ${bsak.season} estão encerradas. Entre na lista de espera e receba as datas e os locais da próxima temporada.`}
                 </p>
 
-                <p className="mt-5 text-sm font-semibold text-white/85">
-                  {formatBRL(bsak.entryFeeReais)}
-                  <span className="mx-2 text-white/35">·</span>
-                  {bsak.formatLabel}
-                  <span className="mx-2 text-white/35">·</span>
-                  Final · {bsak.finals.slots} pilotos
+                <div className="mt-6">
+                  <UfPicker value={uf} onChange={setUf} />
+                </div>
+                <p className="mt-3 text-sm text-white/85">
+                  {seasonOpen
+                    ? `${formatBRL(bsak.entryFeeReais)} por etapa, com Pix ou cartão. Peso mínimo de 60 kg.`
+                    : "Sem custo."}
                 </p>
 
                 <div className="mt-5 flex items-center gap-3">
@@ -128,12 +128,6 @@ export function HomeClient() {
                   </div>
                 </div>
 
-                <div className="mt-7 hidden flex-wrap gap-3 md:flex">
-                  <Button href={ctaHref}>{ctaLabel}</Button>
-                  <Button href="#como-funciona" variant="ghost">
-                    Como funciona
-                  </Button>
-                </div>
               </div>
             </div>
           </div>
@@ -157,18 +151,24 @@ export function HomeClient() {
               {[
                 {
                   n: "1",
-                  t: "Onde você larga?",
-                  d: "Escolha a classificatória do seu estado.",
+                  t: "Escolha seu estado",
+                  d: seasonOpen
+                    ? "Veja as datas da sua classificatória."
+                    : "Entre na lista de espera, sem custo.",
                 },
                 {
                   n: "2",
-                  t: `Pague ${formatBRL(bsak.entryFeeReais)}`,
-                  d: "Só nome, telefone e e-mail. O resto depois.",
+                  t: seasonOpen ? `Pague ${formatBRL(bsak.entryFeeReais)}` : "Receba as datas",
+                  d: seasonOpen
+                    ? "Com nome, WhatsApp e e-mail. Depois você escolhe o horário."
+                    : "Avisamos quando a próxima temporada tiver data e local.",
                 },
                 {
                   n: "3",
-                  t: "Vá à final",
-                  d: `Classificados em ${bsak.finals.stage} · ${bsak.finals.datesLabel}.`,
+                  t: seasonOpen ? "Corra e classifique" : "Garanta sua inscrição",
+                  d: seasonOpen
+                    ? `Os melhores vão à final em ${bsak.finals.stage}, de ${bsak.finals.datesLabel}.`
+                    : "Inscreva-se na etapa do seu estado quando as vendas abrirem.",
                 },
               ].map((step) => (
                 <li
@@ -213,8 +213,7 @@ export function HomeClient() {
                 {brand.influencers.diogo305.name}
               </h2>
               <p className="mt-2 max-w-lg text-sm text-white/85 md:text-base">
-                No grid com a galera. Time attack de 2 voltas e a chance de largar na final com{" "}
-                {bsak.finals.slots} pilotos.
+                No grid com a galera, em um time attack de 2 voltas.
               </p>
             </div>
           </div>
@@ -222,13 +221,15 @@ export function HomeClient() {
 
         <GlassPanel className="!rounded-2xl p-5 md:p-8">
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-lime">
-            Premiação
+            {seasonOpen ? "Premiação" : `Premiação anunciada em ${bsak.season}`}
           </p>
           <h2 className="mt-2 font-display text-3xl uppercase text-white md:text-4xl">
-            R$ 700 mil garantidos
+            R$ 700 mil em prêmios
           </h2>
           <p className="mt-2 max-w-xl text-sm text-silver md:text-base">
-            Tem prêmio na sua etapa estadual e na grande final em {bsak.finals.stage}.
+            {formatBRL(bsakFinalsPrizePool)} na final em {bsak.finals.stage} e{" "}
+            {formatBRL(bsak.qualifierPrizePool)} divididos entre as etapas estaduais.
+            {seasonOpen ? "" : " Os valores da próxima temporada ainda serão definidos."}
           </p>
 
           {prize ? (
@@ -272,10 +273,10 @@ export function HomeClient() {
           <GlassPanel className="!rounded-2xl p-5 md:p-8">
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-lime">FAQ</p>
             <h2 className="mt-2 font-display text-3xl uppercase text-white md:text-4xl">
-              Antes de pagar
+              Perguntas frequentes
             </h2>
             <ul className="mt-5 space-y-4">
-              {FAQ.map((item) => (
+              {faqs.map((item) => (
                 <li key={item.q} className="border-b border-white/10 pb-4 last:border-0 last:pb-0">
                   <p className="font-display text-xl text-white">{item.q}</p>
                   <p className="mt-1.5 text-sm leading-relaxed text-silver">{item.a}</p>
@@ -287,23 +288,27 @@ export function HomeClient() {
 
         <p className="px-1 pb-2 text-center text-xs text-silver/70">
           <Link href="/torneios/bsak" className="hover:text-lime">
-            Regulamento e página completa
+            Página completa do BSAK
           </Link>
           {" · "}
           <Link href={brand.social.instagram} className="hover:text-lime" target="_blank">
             Instagram
           </Link>
+          {" · "}
+          <SupportLink />
         </p>
       </div>
 
+      {pastHero ? (
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-racing/95 px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden">
-        <a
+        <Link
           href={ctaHref}
           className="flex w-full items-center justify-center rounded-full bg-lime px-4 py-3.5 text-sm font-semibold uppercase tracking-wide text-racing"
         >
           {ctaLabel}
-        </a>
+        </Link>
       </div>
+      ) : null}
     </div>
   );
 }

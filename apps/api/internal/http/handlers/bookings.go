@@ -150,6 +150,15 @@ func (h BookingsHandler) MockCheckout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h BookingsHandler) MercadoPagoWebhook(w http.ResponseWriter, r *http.Request) {
+	// merchant_order e outros tópicos trazem um id que não é de pagamento.
+	topic := r.URL.Query().Get("type")
+	if topic == "" {
+		topic = r.URL.Query().Get("topic")
+	}
+	if topic != "" && topic != "payment" {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ignored"})
+		return
+	}
 	paymentID := r.URL.Query().Get("data.id")
 	if paymentID == "" {
 		paymentID = r.URL.Query().Get("id")

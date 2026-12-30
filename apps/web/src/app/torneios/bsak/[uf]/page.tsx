@@ -12,7 +12,9 @@ import {
   bsakStageHref,
   formatBRL,
   getBsakStageByUf,
+  isStageOpen,
   qualifierPrizeForUf,
+  venueLabel,
 } from "@/lib/bsak";
 import {
   bsakStageAnswer,
@@ -21,6 +23,8 @@ import {
   neighboringStages,
 } from "@/lib/bsak-seo";
 import { breadcrumbJsonLd, faqJsonLd, pageMetadata } from "@/lib/seo";
+
+export const revalidate = 3600;
 
 type Props = { params: Promise<{ uf: string }> };
 
@@ -50,6 +54,10 @@ export default async function BsakStagePage({ params }: Props) {
   const faqs = bsakStageFaqs(stage);
   const neighbors = neighboringStages(stage.uf);
   const answer = bsakStageAnswer(stage);
+  const open = isStageOpen(stage);
+  const ctaLabel = open
+    ? `Inscrever-se · ${formatBRL(bsak.entryFeeReais)}`
+    : "Entrar na lista de espera";
 
   return (
     <GlassShell bg={bsak.banner}>
@@ -77,45 +85,53 @@ export default async function BsakStagePage({ params }: Props) {
         </div>
         <div className="absolute inset-0 flex flex-col justify-end p-5 md:p-8">
           <p className="text-[10px] font-semibold uppercase tracking-[0.35em] text-lime">
-            Classificatória · {stage.uf}
+            Classificatória {bsak.season} · {stage.uf}
           </p>
           <h1 className="mt-2 font-display text-4xl uppercase tracking-wide text-white md:text-6xl">
             {stage.stage}
           </h1>
           <p className="mt-3 font-display text-2xl text-lime md:text-3xl">{stage.dates}</p>
-          <p className="mt-1 text-sm text-silver">Janela · {stage.datesShort}</p>
+          <p className="mt-1 text-sm text-silver">
+            {open ? venueLabel(stage.uf) : `Temporada ${bsak.season} · inscrições encerradas`}
+          </p>
+          <div className="mt-5 hidden md:block">
+            <Button href={bsakInscreverHref(stage.uf)}>{ctaLabel}</Button>
+          </div>
         </div>
       </section>
 
       <GlassPanel className="mt-4 !rounded-2xl p-5 md:p-8">
         <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-lime">
-          Resposta rápida
+          {open ? "Resumo da etapa" : "Próxima temporada"}
         </p>
         <p className="mt-3 max-w-3xl text-sm leading-relaxed text-silver md:text-base">{answer}</p>
       </GlassPanel>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        <Stat label="Inscrição" value={formatBRL(bsak.entryFeeReais)} hint="taxa da etapa" />
-        <Stat label="Vagas p/ final" value={String(stage.slots)} hint="classificados" />
+        <Stat label="Inscrição" value={formatBRL(bsak.entryFeeReais)} hint={open ? "taxa da etapa" : `em ${bsak.season}`} />
+        <Stat label="Vagas p/ final" value={String(stage.slots)} hint={open ? "classificados" : `em ${bsak.season}`} />
         <Stat
           label="Premiação etapa"
           value={prize ? formatBRL(prize.total) : "—"}
-          hint="poço estadual"
+          hint={open ? "total do estado" : `em ${bsak.season}`}
         />
       </div>
 
       <GlassPanel className="mt-4 !rounded-2xl p-5 md:p-8">
         <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-lime">
-          Inscrição nesta etapa
+          {open ? "Inscrição nesta etapa" : stage.stage}
         </p>
-        <h2 className="mt-2 font-display text-3xl text-white">Garanta sua vaga</h2>
+        <h2 className="mt-2 font-display text-3xl text-white">
+          {open ? "Garanta sua vaga" : "Entre na lista de espera"}
+        </h2>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-silver">
-          Pague {formatBRL(bsak.entryFeeReais)} por Pix ou cartão e confirme sua inscrição na
-          classificatória de {stage.stage}. Os melhores avançam para a final em {bsak.finals.stage}.
+          {open
+            ? `Pague ${formatBRL(bsak.entryFeeReais)} com Pix ou cartão e escolha seu horário em seguida, entre 09h e 20h. Peso mínimo de 60 kg, com capacete e equipamento de segurança. Os melhores vão à final em ${bsak.finals.stage}.`
+            : "Deixe seu contato e avisamos quando a próxima temporada tiver data e local. Sem custo."}
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <Button href={bsakInscreverHref(stage.uf)}>
-            Inscrever-se · {formatBRL(bsak.entryFeeReais)}
+            {ctaLabel}
           </Button>
           <Button href="/torneios/bsak#agenda" variant="ghost">
             Ver outras etapas
@@ -126,7 +142,7 @@ export default async function BsakStagePage({ params }: Props) {
       {prize ? (
         <GlassPanel className="mt-4 !rounded-2xl p-5 md:p-8">
           <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-lime">
-            Premiação da etapa
+            {open ? "Premiação da etapa" : `Premiação anunciada em ${bsak.season}`}
           </p>
           <h2 className="mt-2 font-display text-3xl text-white">{stage.uf}</h2>
           <ul className="mt-6 space-y-2">
@@ -182,6 +198,12 @@ export default async function BsakStagePage({ params }: Props) {
           ← Voltar ao BSAK
         </Link>
       </p>
+
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-racing/95 px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
+        <Button href={bsakInscreverHref(stage.uf)} className="w-full">
+          {ctaLabel}
+        </Button>
+      </div>
     </GlassShell>
   );
 }

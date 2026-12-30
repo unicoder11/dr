@@ -28,6 +28,10 @@ type Config struct {
 	ChallengeSubmissionFeeCents int
 	ChallengeEntryFeeCents      int
 	PotPlatformFeeBPS           int
+	// AllowMockPayments confirma inscrições sem cobrar. Só para desenvolvimento.
+	AllowMockPayments bool
+	// CheckoutReminders envia e-mails de checkout abandonado (30 min e 24 h).
+	CheckoutReminders bool
 }
 
 func Load() (Config, error) {
@@ -52,6 +56,8 @@ func Load() (Config, error) {
 		ChallengeSubmissionFeeCents: getEnvInt("CHALLENGE_SUBMISSION_FEE_CENTS", 9900),
 		ChallengeEntryFeeCents:      getEnvInt("CHALLENGE_ENTRY_FEE_CENTS", 9900),
 		PotPlatformFeeBPS:           getEnvInt("POT_PLATFORM_FEE_BPS", 1000),
+		AllowMockPayments:           getEnvBool("ALLOW_MOCK_PAYMENTS", false),
+		CheckoutReminders:           getEnvBool("CHECKOUT_REMINDERS_ENABLED", false),
 	}
 
 	if cfg.SessionSecret == "" {
@@ -59,6 +65,10 @@ func Load() (Config, error) {
 			return Config{}, fmt.Errorf("SESSION_SECRET is required in production")
 		}
 		cfg.SessionSecret = "dev-only-insecure-session-secret"
+	}
+
+	if cfg.AllowMockPayments && cfg.AppEnv == "production" {
+		return Config{}, fmt.Errorf("ALLOW_MOCK_PAYMENTS must be off in production")
 	}
 
 	return cfg, nil

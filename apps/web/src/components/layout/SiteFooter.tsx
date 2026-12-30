@@ -4,7 +4,7 @@ import { brand } from "@/lib/brand";
 
 export function SiteFooter() {
   return (
-    <footer className="relative z-10 px-3 pb-6 md:px-6 md:pb-8">
+    <footer className="relative z-10 px-3 pb-24 md:px-6 md:pb-8">
       <div className="glass-pill mx-auto flex max-w-5xl flex-col gap-3 px-4 py-3.5 text-sm text-silver md:flex-row md:items-center md:justify-between md:gap-4 md:px-5 md:py-4">
         <div className="flex items-center gap-3">
           <Image
@@ -35,7 +35,7 @@ export function SiteFooter() {
             Desafios
           </Link>
           <Link href="/torneios/bsak#agenda" className="hover:text-lime">
-            BSAK · Inscrever-se
+            BSAK · Etapas
           </Link>
           <Link href="/contato" className="hover:text-lime">
             Contato

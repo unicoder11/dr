@@ -201,6 +201,16 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  requestMagicLink: (body: { email: string; next?: string }) =>
+    request<{ status: string }>("/api/v1/auth/magic-link", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  consumeMagicLink: (token: string) =>
+    request<ApiUser>("/api/v1/auth/magic-link/consume", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    }),
   logout: () => request<{ status: string }>("/api/v1/auth/logout", { method: "POST" }),
   me: () => request<ApiUser>("/api/v1/auth/me"),
   adminOverview: () => request<AdminOverview>("/api/v1/admin/overview"),
@@ -438,40 +448,34 @@ export const api = {
     request<TournamentStagePulse>(
       `/api/v1/tournaments/events/${encodeURIComponent(idOrSlug)}/pulse`,
     ),
-  /** Lean pending registration (nome/tel/email). Confirm with confirmTournamentPay. */
+  /** Cria a inscrição pendente e devolve o checkout do Mercado Pago. */
   registerTournamentPay: (
     idOrSlug: string,
-    body: {
-      method: "pix" | "card";
-      full_name: string;
-      phone: string;
-      email: string;
-    },
+    body: { full_name: string; phone: string; email: string; source?: string },
   ) =>
     request<TournamentRegistration>(
       `/api/v1/tournaments/events/${encodeURIComponent(idOrSlug)}/register-pay`,
-      {
-        method: "POST",
-        body: JSON.stringify(body),
-      },
+      { method: "POST", body: JSON.stringify(body) },
     ),
-  confirmTournamentPay: (
-    registrationId: string,
-    body: {
-      method: "pix" | "card";
-      holder?: string;
-      number?: string;
-      expiry?: string;
-      cvv?: string;
-    },
-  ) =>
+  /** Pede à API que confira o pagamento no Mercado Pago. */
+  confirmTournamentPay: (registrationId: string, payment_id?: string) =>
     request<TournamentRegistration>(
       `/api/v1/tournaments/registrations/${encodeURIComponent(registrationId)}/confirm-pay`,
-      {
-        method: "POST",
-        body: JSON.stringify(body),
-      },
+      { method: "POST", body: JSON.stringify({ payment_id }) },
     ),
+  joinTournamentWaitlist: (body: {
+    uf: string;
+    full_name: string;
+    phone: string;
+    email: string;
+    source?: string;
+  }) =>
+    request<{ status: string }>("/api/v1/tournaments/waitlist", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  adminTournamentWaitlist: () =>
+    request<TournamentWaitlistEntry[]>("/api/v1/admin/tournament-waitlist"),
   completeTournamentProfile: (
     registrationId: string,
     body: {
@@ -842,6 +846,8 @@ export type TournamentEvent = {
   sort_order: number;
   paid_count: number;
   session_dates?: string[];
+  capacity?: number;
+  sales_open?: boolean;
 };
 
 export type TournamentTimeSlot = {
@@ -883,6 +889,18 @@ export type TournamentRegistration = {
   username?: string;
   grid_number?: number;
   profile_complete?: boolean;
+  checkout_url?: string;
+  mock_payment?: boolean;
+};
+
+export type TournamentWaitlistEntry = {
+  id: string;
+  uf: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  source: string;
+  created_at: string;
 };
 
 export type TournamentStagePulse = {

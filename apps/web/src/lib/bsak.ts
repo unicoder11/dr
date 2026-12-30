@@ -3,14 +3,13 @@ export const bsak = {
   fullName: "Brazilian Series of Amateur Karting",
   fullNamePt: "Série Brasileira de Kart Amador",
   tagline: "R$ 700 mil em prêmios",
-  guaranteed: "700K GARANTIDO",
   entryFeeReais: 350,
   entryFeeCents: 35_000,
   /** Formato da prova nas classificatórias */
   formatLabel: "Time attack de 2 voltas",
   formatShort: "Time attack · 2 voltas",
   series: "BSAK",
-  season: "2026",
+  season: "2027",
   banner: "/brand/bsak-banner.jpg",
   href: "/torneios/bsak",
   finals: {
@@ -31,13 +30,13 @@ export const bsak = {
       entries: 70,
       share: 0.023,
       sessionDates: [
-        "2026-02-15",
-        "2026-02-16",
-        "2026-02-17",
-        "2026-02-18",
-        "2026-02-22",
-        "2026-02-23",
-        "2026-02-24",
+        "2027-02-15",
+        "2027-02-16",
+        "2027-02-17",
+        "2027-02-18",
+        "2027-02-22",
+        "2027-02-23",
+        "2027-02-24",
       ],
     },
     {
@@ -51,13 +50,13 @@ export const bsak = {
       entries: 90,
       share: 0.03,
       sessionDates: [
-        "2026-03-01",
-        "2026-03-02",
-        "2026-03-03",
-        "2026-03-04",
-        "2026-03-08",
-        "2026-03-09",
-        "2026-03-10",
+        "2027-03-01",
+        "2027-03-02",
+        "2027-03-03",
+        "2027-03-04",
+        "2027-03-08",
+        "2027-03-09",
+        "2027-03-10",
       ],
     },
     {
@@ -71,13 +70,13 @@ export const bsak = {
       entries: 140,
       share: 0.047,
       sessionDates: [
-        "2026-03-15",
-        "2026-03-16",
-        "2026-03-17",
-        "2026-03-18",
-        "2026-03-22",
-        "2026-03-23",
-        "2026-03-24",
+        "2027-03-15",
+        "2027-03-16",
+        "2027-03-17",
+        "2027-03-18",
+        "2027-03-22",
+        "2027-03-23",
+        "2027-03-24",
       ],
     },
     {
@@ -91,13 +90,13 @@ export const bsak = {
       entries: 190,
       share: 0.063,
       sessionDates: [
-        "2026-03-29",
-        "2026-03-30",
-        "2026-03-31",
-        "2026-04-05",
-        "2026-04-06",
-        "2026-04-07",
-        "2026-04-08",
+        "2027-03-29",
+        "2027-03-30",
+        "2027-03-31",
+        "2027-04-05",
+        "2027-04-06",
+        "2027-04-07",
+        "2027-04-08",
       ],
     },
     {
@@ -111,12 +110,12 @@ export const bsak = {
       entries: 210,
       share: 0.07,
       sessionDates: [
-        "2026-04-12",
-        "2026-04-13",
-        "2026-04-14",
-        "2026-04-15",
-        "2026-04-19",
-        "2026-04-20",
+        "2027-04-12",
+        "2027-04-13",
+        "2027-04-14",
+        "2027-04-15",
+        "2027-04-19",
+        "2027-04-20",
       ],
     },
     {
@@ -130,14 +129,14 @@ export const bsak = {
       entries: 260,
       share: 0.087,
       sessionDates: [
-        "2026-04-26",
-        "2026-04-27",
-        "2026-04-28",
-        "2026-04-29",
-        "2026-05-03",
-        "2026-05-04",
-        "2026-05-05",
-        "2026-05-06",
+        "2027-04-26",
+        "2027-04-27",
+        "2027-04-28",
+        "2027-04-29",
+        "2027-05-03",
+        "2027-05-04",
+        "2027-05-05",
+        "2027-05-06",
       ],
     },
     {
@@ -151,13 +150,13 @@ export const bsak = {
       entries: 280,
       share: 0.093,
       sessionDates: [
-        "2026-05-10",
-        "2026-05-11",
-        "2026-05-12",
-        "2026-05-13",
-        "2026-05-17",
-        "2026-05-18",
-        "2026-05-19",
+        "2027-05-10",
+        "2027-05-11",
+        "2027-05-12",
+        "2027-05-13",
+        "2027-05-17",
+        "2027-05-18",
+        "2027-05-19",
       ],
     },
     {
@@ -171,13 +170,13 @@ export const bsak = {
       entries: 420,
       share: 0.14,
       sessionDates: [
-        "2026-05-24",
-        "2026-05-25",
-        "2026-05-26",
-        "2026-05-27",
-        "2026-06-01",
-        "2026-06-02",
-        "2026-06-03",
+        "2027-05-24",
+        "2027-05-25",
+        "2027-05-26",
+        "2027-05-27",
+        "2027-06-01",
+        "2027-06-02",
+        "2027-06-03",
       ],
     },
     {
@@ -191,14 +190,14 @@ export const bsak = {
       entries: 900,
       share: 0.3,
       sessionDates: [
-        "2026-06-07",
-        "2026-06-08",
-        "2026-06-09",
-        "2026-06-10",
-        "2026-06-14",
-        "2026-06-15",
-        "2026-06-16",
-        "2026-06-17",
+        "2027-06-07",
+        "2027-06-08",
+        "2027-06-09",
+        "2027-06-10",
+        "2027-06-14",
+        "2027-06-15",
+        "2027-06-16",
+        "2027-06-17",
       ],
     },
     {
@@ -212,12 +211,12 @@ export const bsak = {
       entries: 440,
       share: 0.147,
       sessionDates: [
-        "2026-06-21",
-        "2026-06-22",
-        "2026-06-23",
-        "2026-06-28",
-        "2026-06-29",
-        "2026-06-30",
+        "2027-06-21",
+        "2027-06-22",
+        "2027-06-23",
+        "2027-06-28",
+        "2027-06-29",
+        "2027-06-30",
       ],
     },
   ],
@@ -363,3 +362,32 @@ export function qualifierPrizeForUf(uf: string) {
 }
 
 export const bsakUfs = bsak.classificatorias.map((row) => row.uf);
+
+export const bsakFinalsPrizePool = 500_000;
+
+/** Abaixo disso, mostrar a contagem de inscritos afasta mais do que convence. */
+export const SOCIAL_PROOF_MIN = 20;
+
+/**
+ * Kartódromo confirmado por estado. Preencha quando fechar o local: o site passa a
+ * mostrá-lo nas páginas da etapa e na inscrição.
+ * Ex.: SP: { name: "Kartódromo X", city: "São Paulo" }
+ */
+export const bsakVenues: Partial<Record<string, { name: string; city: string }>> = {};
+
+export function venueLabel(uf: string) {
+  const venue = bsakVenues[uf.trim().toUpperCase()];
+  return venue ? `${venue.name} · ${venue.city}/${uf.toUpperCase()}` : "Local a confirmar";
+}
+
+/** Vende até o último dia de prova, no fuso de São Paulo. Mesma regra da API. */
+export function isStageOpen(stage: BsakStage, now = new Date()) {
+  const today = now.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  return [...stage.sessionDates].sort().at(-1)! >= today;
+}
+
+export function isSeasonOpen(now = new Date()) {
+  return bsak.classificatorias.some((stage) => isStageOpen(stage, now));
+}
+
+export const bsakSignupHref = "/torneios/bsak/inscrever";

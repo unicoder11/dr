@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { trackEvent } from "@/lib/analytics";
 import { api, type TournamentEvent } from "@/lib/api";
 import {
   bsak,
@@ -11,6 +12,10 @@ import {
   formatBRL,
   getBsakStageByUf,
   groupClassificatoriasByMonth,
+  isSeasonOpen,
+  isStageOpen,
+  SOCIAL_PROOF_MIN,
+  venueLabel,
   qualifierPrizeForUf,
   type BsakStage,
 } from "@/lib/bsak";
@@ -76,6 +81,7 @@ export function BsakAgenda({
     setUf(value);
     setShowAll(false);
     onUfChange?.(value);
+    trackEvent("select_stage", { uf: value, location: "agenda" });
     try {
       if (value !== "ALL") localStorage.setItem(UF_STORAGE_KEY, value);
       else localStorage.removeItem(UF_STORAGE_KEY);
@@ -84,6 +90,7 @@ export function BsakAgenda({
     }
   }
 
+  const seasonOpen = isSeasonOpen();
   const selected = uf !== "ALL" ? getBsakStageByUf(uf) : undefined;
 
   const filtered = useMemo(() => {
@@ -111,15 +118,21 @@ export function BsakAgenda({
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.22em] text-lime">
-                Agenda · classificatórias
+                {seasonOpen ? `Agenda ${bsak.season} · classificatórias` : `Temporada ${bsak.season}`}
               </p>
               <h2 className="mt-2 font-display text-3xl uppercase tracking-wide text-white md:text-5xl">
                 Onde você larga?
               </h2>
               <p className="mt-3 max-w-2xl text-sm leading-relaxed text-silver md:text-base">
-                Toque no seu estado. Inscrição{" "}
-                <span className="text-white">{formatBRL(bsak.entryFeeReais)}</span>
-                {totalPaid > 0 ? (
+                {seasonOpen ? (
+                  <>
+                    Toque no seu estado. Inscrição{" "}
+                    <span className="text-white">{formatBRL(bsak.entryFeeReais)}</span>
+                  </>
+                ) : (
+                  `Calendário da temporada ${bsak.season}, com inscrições encerradas. Toque no seu estado para entrar na lista de espera`
+                )}
+                {seasonOpen && totalPaid >= SOCIAL_PROOF_MIN ? (
                   <>
                     {" "}
                     · <span className="text-lime">{totalPaid} pilotos</span> já no grid
@@ -135,7 +148,7 @@ export function BsakAgenda({
               <p className="font-display text-4xl text-white">
                 {selected ? selected.slots : totalSlots}
               </p>
-              <p className="text-xs text-silver">para Betim</p>
+              <p className="text-xs text-silver">classificados</p>
             </div>
           </div>
 
@@ -243,12 +256,14 @@ function StageCard({
   onSelect?: () => void;
 }) {
   const prize = qualifierPrizeForUf(row.uf);
-  const remainingHint =
-    row.entries > 0 && paid > 0
-      ? `${paid} inscritos · meta ${row.entries}`
-      : paid > 0
-        ? `${paid} inscritos`
-        : `${row.entries} vagas na etapa`;
+  const open = isStageOpen(row);
+  const hint = [
+    open ? venueLabel(row.uf) : "Inscrições encerradas",
+    open && paid >= SOCIAL_PROOF_MIN ? `${paid} inscritos` : "",
+    prize ? `1º ${open ? "leva" : "lugar:"} ${formatBRL(prize.places[0])}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <div
@@ -276,8 +291,7 @@ function StageCard({
         {row.dates}
       </p>
       <p className="mt-1 text-xs text-silver">
-        {remainingHint}
-        {prize ? ` · 1º leva ${formatBRL(prize.places[0])}` : ""}
+        {hint}
       </p>
       <div className="mt-5 flex flex-wrap gap-2">
         <Link
@@ -285,7 +299,7 @@ function StageCard({
           className="inline-flex items-center rounded-full bg-lime px-4 py-2 text-xs font-semibold uppercase tracking-wide text-racing transition hover:bg-white"
           onClick={onSelect}
         >
-          Inscrever-se · {formatBRL(bsak.entryFeeReais)}
+          {open ? `Inscrever-se · ${formatBRL(bsak.entryFeeReais)}` : "Entrar na lista de espera"}
         </Link>
         <Link
           href={bsakStageHref(row.uf)}

@@ -22,7 +22,18 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func NewRouter(cfg config.Config, db *pgxpool.Pool) http.Handler {
+// NewTournaments é compartilhado entre as rotas e o envio de lembretes.
+func NewTournaments(cfg config.Config, db *pgxpool.Pool) *tournaments.Service {
+	return tournaments.NewService(db, tournaments.Options{
+		MP:        mercadopago.New(cfg.MPAccessToken),
+		Mailer:    resend.New(cfg.ResendAPIKey, cfg.EmailFrom),
+		PublicURL: cfg.PublicURL,
+		SiteURL:   cfg.SiteURL,
+		AllowMock: cfg.AllowMockPayments,
+	})
+}
+
+func NewRouter(cfg config.Config, db *pgxpool.Pool, tournamentSvc *tournaments.Service) http.Handler {
 	mux := http.NewServeMux()
 
 	identitySvc := identity.NewService(db)
@@ -45,7 +56,8 @@ func NewRouter(cfg config.Config, db *pgxpool.Pool) http.Handler {
 	mediaSvc := media.NewService(db, cfg.MediaDir, cfg.PublicURL)
 	_ = mediaSvc.EnsureDir()
 	mpClient := mercadopago.New(cfg.MPAccessToken)
-	bookingSvc := bookings.NewService(db, mpClient, cfg.PublicURL, cfg.SiteURL, cfg.AppEnv, !cfg.FlagP2PPrizes)
+	bookingSvc := bookings.NewService(db, mpClient, cfg.PublicURL, cfg.SiteURL, cfg.AppEnv, !cfg.FlagP2PPrizes).
+		WithPaymentRoute(tournaments.PaymentRefPrefix, tournamentSvc.HandlePayment)
 
 	health := handlers.HealthHandler{DB: db}
 	authH := handlers.AuthHandler{
@@ -64,7 +76,6 @@ func NewRouter(cfg config.Config, db *pgxpool.Pool) http.Handler {
 	comH := handlers.CommunityHandler{Svc: communitySvc, SiteURL: cfg.SiteURL}
 	arH := handlers.ArenasHandler{Svc: arenaSvc}
 	mediaH := handlers.MediaHandler{Svc: mediaSvc}
-	tournamentSvc := tournaments.NewService(db)
 	tourH := handlers.TournamentsHandler{Svc: tournamentSvc}
 
 	mux.HandleFunc("GET /healthz", health.Healthz)
@@ -73,6 +84,8 @@ func NewRouter(cfg config.Config, db *pgxpool.Pool) http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/register", authH.Register)
 	mux.HandleFunc("POST /api/v1/auth/login", authH.Login)
 	mux.HandleFunc("POST /api/v1/auth/logout", authH.Logout)
+	mux.HandleFunc("POST /api/v1/auth/magic-link", authH.RequestMagicLink)
+	mux.HandleFunc("POST /api/v1/auth/magic-link/consume", authH.ConsumeMagicLink)
 	mux.Handle("GET /api/v1/auth/me", middleware.RequireAuth(http.HandlerFunc(authH.Me)))
 
 	mux.HandleFunc("GET /api/v1/users/{username}", comH.GetProfile)
@@ -120,6 +133,8 @@ func NewRouter(cfg config.Config, db *pgxpool.Pool) http.Handler {
 	mux.Handle("GET /api/v1/me/tournament-registrations", middleware.RequireAuth(http.HandlerFunc(tourH.ListMine)))
 	mux.Handle("GET /api/v1/me/tournament-registrations/{id}", middleware.RequireAuth(http.HandlerFunc(tourH.GetMine)))
 	mux.Handle("GET /api/v1/admin/tournament-registrations", middleware.RequireAuth(middleware.RequireAdmin(http.HandlerFunc(tourH.AdminList))))
+	mux.HandleFunc("POST /api/v1/tournaments/waitlist", tourH.JoinWaitlist)
+	mux.Handle("GET /api/v1/admin/tournament-waitlist", middleware.RequireAuth(middleware.RequireAdmin(http.HandlerFunc(tourH.AdminWaitlist))))
 	mux.Handle("GET /api/v1/admin/tournament-summary", middleware.RequireAuth(middleware.RequireAdmin(http.HandlerFunc(tourH.AdminSummary))))
 
 	mux.HandleFunc("GET /api/v1/challenges/{idOrSlug}/participants", partH.List)
