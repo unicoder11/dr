@@ -7,23 +7,19 @@ import { api, type TournamentRegistration } from "@/lib/api";
 import { trackBeginCheckout, trackEvent } from "@/lib/analytics";
 import { friendlyError } from "@/lib/errors";
 import { getSource } from "@/lib/source";
+import { digitsOnly, maskCPF, maskPhone, validCPF } from "@/lib/pilot";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { MagicLinkButton } from "@/components/auth/MagicLinkButton";
 import { Button } from "@/components/ui/Button";
-import { GlassPanel } from "@/components/ui/Glass";
-import { GlassShell } from "@/components/layout/GlassShell";
-import { SupportLink } from "@/components/layout/SupportLink";
 import {
   bsak,
+  bsakAmateurOnly,
   bsakEventSlug,
   bsakGridHref,
   bsakInscreverHref,
-  bsakStageHref,
   formatBRL,
   getBsakStageByUf,
   isSeasonOpen,
   isStageOpen,
-  venueLabel,
 } from "@/lib/bsak";
 
 export default function BsakInscreverPage() {
@@ -41,10 +37,9 @@ function InscreverInner() {
 
   const [uf, setUf] = useState(getBsakStageByUf(search.get("uf") || "")?.uf || "");
   const [fullName, setFullName] = useState("");
+  const [cpf, setCpf] = useState("");
   const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [needLogin, setNeedLogin] = useState(false);
+  const [amateurOk, setAmateurOk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(
     search.get("payment") === "failure"
@@ -62,8 +57,8 @@ function InscreverInner() {
   useEffect(() => {
     if (!user) return;
     setFullName((v) => v || user.display_name || "");
-    setEmail(user.email);
-    setNeedLogin(false);
+    setCpf((v) => v || (user.cpf ? maskCPF(user.cpf) : ""));
+    setPhone((v) => v || (user.phone ? maskPhone(user.phone) : ""));
   }, [user]);
 
   function onFormChange() {
@@ -75,46 +70,23 @@ function InscreverInner() {
 
   function validate() {
     if (!stage) return "Escolha seu estado.";
-    if (!fullName.trim()) return "Informe seu nome.";
-    if (phone.replace(/\D/g, "").length < 10) return "Informe um WhatsApp com DDD.";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return "Informe um e-mail válido.";
-    if (needLogin && !password) return "Informe sua senha ou peça o link de acesso.";
+    if (fullName.trim().length < 2) return "Informe seu nome.";
+    if (!validCPF(cpf)) return "Informe um CPF válido.";
+    if (digitsOnly(phone).length < 10) return "Informe um telefone com DDD.";
+    if (!amateurOk) return "Confirme que você é piloto amador. Federado não pode se inscrever.";
     return null;
   }
 
-  /** Cria a conta sem pedir senha; o acesso depois é pelo link enviado por e-mail. */
   async function ensureAccount() {
     if (user) return true;
-    const mail = email.trim().toLowerCase();
-    if (needLogin) {
-      setUser(await api.login({ email: mail, password }));
-      return true;
-    }
-    const base = mail.split("@")[0].replace(/[^a-z0-9_]/g, "").slice(0, 18) || "piloto";
-    const register = (username: string) =>
-      api.register({
-        email: mail,
-        password: randomPassword(),
-        username,
-        display_name: fullName.trim(),
-      });
-    try {
-      const created = await register(base).catch((e) => {
-        if (e instanceof Error && e.message === "username_taken") {
-          return register(`${base}${Math.floor(1000 + Math.random() * 9000)}`);
-        }
-        throw e;
-      });
-      setUser(created);
-      trackEvent("sign_up", { method: "email", item_id: "bsak" });
-      return true;
-    } catch (e) {
-      if (e instanceof Error && e.message === "email_taken") {
-        setNeedLogin(true);
-        return false;
-      }
-      throw e;
-    }
+    const created = await api.register({
+      full_name: fullName.trim(),
+      cpf,
+      phone,
+    });
+    setUser(created);
+    trackEvent("sign_up", { method: "cpf", item_id: "bsak" });
+    return true;
   }
 
   async function onSubmit(e: FormEvent) {
@@ -129,7 +101,7 @@ function InscreverInner() {
     const lead = {
       full_name: fullName.trim(),
       phone,
-      email: email.trim(),
+      cpf,
       source: getSource(),
     };
     try {
@@ -161,208 +133,143 @@ function InscreverInner() {
 
   if (joined && stage) {
     return (
-      <GlassShell bg={bsak.banner}>
-        <GlassPanel className="mx-auto max-w-lg !rounded-2xl p-7 text-center">
+      <div className="mx-auto flex min-h-[100svh] max-w-lg flex-col justify-center px-4 pb-8 pt-[5.5rem]">
+        <div className="rounded-2xl border border-white/10 bg-black/40 p-6 text-center">
           <h1 className="font-display text-4xl uppercase text-white">Você está na lista</h1>
           <p className="mt-3 text-silver">
-            Avisaremos {email} quando a próxima temporada em {stage.stage} tiver data e local. A
-            lista não tem custo e não garante vaga.
+            Avisaremos no telefone quando a próxima temporada em {stage.stage} tiver data. Sem custo
+            e sem garantia de vaga.
           </p>
-          <div className="mt-6 flex flex-col gap-3">
-            <a
-              href={`https://wa.me/?text=${encodeURIComponent(
-                `Entrei na lista de espera do BSAK, o campeonato de kart amador. Entra também: ${window.location.origin}${bsakInscreverHref(stage.uf)}&ref=amigo`,
-              )}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => trackEvent("share", { method: "whatsapp", item_id: "bsak_waitlist" })}
-              className="lime-gradient-btn rounded-full px-6 py-3 text-sm font-semibold"
-            >
-              Chamar um amigo no WhatsApp
-            </a>
-            <Button href="/" variant="ghost">
-              Voltar ao início
-            </Button>
-          </div>
-        </GlassPanel>
-      </GlassShell>
+          <Button href="/" variant="ghost" className="mt-6">
+            Voltar ao início
+          </Button>
+        </div>
+      </div>
     );
   }
 
   return (
-    <GlassShell bg={bsak.banner}>
-      <div className="mx-auto max-w-lg pb-16">
-        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-lime">
-          BSAK {bsak.season} · kart amador
-        </p>
-        <h1 className="mt-2 font-display text-4xl uppercase text-white">
-          {open ? "Sua inscrição" : "Lista de espera"}
-        </h1>
-        <p className="mt-2 text-sm text-silver">
-          {open
-            ? "Preencha uma vez e pague com Pix ou cartão. O horário você escolhe em seguida."
-            : `As inscrições ${stage ? `de ${stage.stage}` : `da temporada ${bsak.season}`} estão encerradas. Deixe seu contato e receba as datas da próxima temporada. Sem custo.`}
-        </p>
+    <div className="mx-auto flex min-h-[100svh] max-w-lg flex-col px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[5.25rem]">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-lime">
+        BSAK {bsak.season} · {stage ? stage.stage : "kart amador"}
+      </p>
+      <h1 className="mt-1 font-display text-3xl uppercase leading-none text-white">
+        {open ? "Sua inscrição" : "Lista de espera"}
+      </h1>
+      <p className="mt-2 text-sm text-silver">
+        {open ? `${fee} · Pix ou cartão. Nome, CPF e telefone.` : "Nome, CPF e telefone. Sem custo."}
+      </p>
+      <p className="mt-1 text-sm font-medium text-lime">{bsakAmateurOnly}</p>
 
-        <GlassPanel className="mt-5 !rounded-2xl p-5">
-          <form onSubmit={onSubmit} onChange={onFormChange} noValidate className="space-y-4">
-            <label className="block text-sm text-silver">
-              Estado
-              <select
-                value={uf}
-                onChange={(e) => {
-                  setUf(e.target.value);
-                  setError(null);
-                  trackEvent("select_stage", { uf: e.target.value, location: "form" });
-                  router.replace(bsakInscreverHref(e.target.value), { scroll: false });
-                }}
-                className={inputClass}
-              >
-                <option value="" disabled>
-                  Escolha seu estado
-                </option>
-                {bsak.classificatorias.map((row) => (
-                  <option key={row.uf} value={row.uf}>
-                    {row.stage}
-                    {isStageOpen(row) ? ` · ${row.datesShort}` : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block text-sm text-silver">
-              Nome completo
-              <input
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                className={inputClass}
-                autoComplete="name"
-              />
-            </label>
-            <label className="block text-sm text-silver">
-              WhatsApp
-              <input
-                value={phone}
-                onChange={(e) => setPhone(maskPhone(e.target.value))}
-                className={inputClass}
-                type="tel"
-                inputMode="tel"
-                placeholder="(11) 99999-9999"
-                autoComplete="tel-national"
-              />
-            </label>
-            <label className="block text-sm text-silver">
-              E-mail
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  setNeedLogin(false);
-                }}
-                className={`${inputClass} disabled:opacity-60`}
-                placeholder="seu@email.com"
-                autoComplete="email"
-                disabled={!!user && open}
-              />
-            </label>
-
-            {needLogin && open ? (
-              <div className="space-y-3 rounded-2xl border border-lime/35 bg-lime/10 p-4">
-                <p className="text-sm text-white">Este e-mail já tem conta. Entre para continuar.</p>
-                <MagicLinkButton email={email} next={bsakInscreverHref(uf)} />
-                <label className="block text-sm text-silver">
-                  Ou use sua senha
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className={inputClass}
-                    autoComplete="current-password"
-                  />
-                </label>
-              </div>
-            ) : null}
-
-            {stage && open ? (
-              <div className="rounded-2xl border border-white/10 bg-black/30 p-4 text-sm text-silver">
-                <div className="flex items-baseline justify-between gap-3">
-                  <p className="font-display text-xl text-white">{stage.stage}</p>
-                  <p className="font-display text-2xl text-lime">{fee}</p>
-                </div>
-                <ul className="mt-3 space-y-1.5">
-                  <li>
-                    Datas: {stage.dates} de {bsak.season}
-                  </li>
-                  <li>{venueLabel(stage.uf)}</li>
-                  <li>Horários: das 09h às 20h, você escolhe depois de pagar</li>
-                  <li>Prova: {bsak.formatLabel}</li>
-                  <li>Requisitos: peso mínimo de 60 kg, capacete e equipamento de segurança</li>
-                </ul>
-              </div>
-            ) : null}
-
-            {error ? (
-              <p role="alert" className="text-sm text-red-400">
-                {error}
-              </p>
-            ) : null}
-
-            <Button type="submit" disabled={busy} className="w-full">
-              {busy ? "Aguarde…" : open ? `Ir para o pagamento · ${fee}` : "Entrar na lista de espera"}
-            </Button>
-            <p className="text-center text-xs text-silver">
-              {open
-                ? "Pagamento na página do Mercado Pago. Não guardamos dados do seu cartão. "
-                : "Usamos seu contato só para avisar sobre o BSAK. "}
-              <Link href="/privacidade" className="underline hover:text-lime">
-                Privacidade
-              </Link>
-            </p>
-          </form>
-        </GlassPanel>
-
-        {mockReg ? (
-          <GlassPanel className="mt-4 !rounded-2xl border border-amber-300/40 p-5">
-            <p className="text-sm text-amber-200">Ambiente de teste: nenhum valor é cobrado.</p>
-            <Button
-              className="mt-3 w-full"
-              onClick={() =>
-                api
-                  .confirmTournamentPay(mockReg.id)
-                  .then(() => router.push(`${bsakGridHref(mockReg.id)}?payment=success`))
-                  .catch((e) => setError(friendlyError(e)))
-              }
+      <form onSubmit={onSubmit} onChange={onFormChange} noValidate className="mt-4 flex flex-1 flex-col">
+        <div className="space-y-3">
+          <label className="block text-sm text-silver">
+            Estado
+            <select
+              value={uf}
+              onChange={(e) => {
+                setUf(e.target.value);
+                setError(null);
+                trackEvent("select_stage", { uf: e.target.value, location: "form" });
+                router.replace(bsakInscreverHref(e.target.value), { scroll: false });
+              }}
+              className={inputClass}
             >
-              Simular pagamento
-            </Button>
-          </GlassPanel>
+              <option value="" disabled>
+                Escolha seu estado
+              </option>
+              {bsak.classificatorias.map((row) => (
+                <option key={row.uf} value={row.uf}>
+                  {row.stage}
+                  {isStageOpen(row) ? ` · ${row.datesShort}` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-sm text-silver">
+            Nome completo
+            <input
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              className={inputClass}
+              autoComplete="name"
+            />
+          </label>
+          <label className="block text-sm text-silver">
+            CPF
+            <input
+              value={cpf}
+              onChange={(e) => setCpf(maskCPF(e.target.value))}
+              className={inputClass}
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="000.000.000-00"
+            />
+          </label>
+          <label className="block text-sm text-silver">
+            Telefone
+            <input
+              value={phone}
+              onChange={(e) => setPhone(maskPhone(e.target.value))}
+              className={inputClass}
+              type="tel"
+              inputMode="tel"
+              placeholder="(11) 99999-9999"
+              autoComplete="tel-national"
+            />
+          </label>
+        </div>
+
+        {error ? (
+          <p role="alert" className="mt-3 text-sm text-red-400">
+            {error}
+          </p>
         ) : null}
 
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm">
-          <SupportLink />
-          {stage ? (
-            <Link href={bsakStageHref(stage.uf)} className="text-silver hover:text-lime">
-              Detalhes de {stage.stage}
+        <div className="mt-auto pt-4">
+          <label className="mb-3 flex items-start gap-3 text-sm text-silver">
+            <input
+              type="checkbox"
+              checked={amateurOk}
+              onChange={(e) => {
+                setAmateurOk(e.target.checked);
+                setError(null);
+              }}
+              className="mt-1 h-4 w-4 accent-lime"
+            />
+            <span>Confirmo que sou piloto amador e não sou federado.</span>
+          </label>
+          <Button type="submit" disabled={busy} className="w-full">
+            {busy ? "Aguarde…" : open ? `Ir para o pagamento · ${fee}` : "Entrar na lista de espera"}
+          </Button>
+          <p className="mt-2 text-center text-[11px] text-silver">
+            Peso mínimo 60 kg.{" "}
+            <Link href="/privacidade" className="underline hover:text-lime">
+              Privacidade
             </Link>
-          ) : null}
+          </p>
         </div>
-      </div>
-    </GlassShell>
+      </form>
+
+      {mockReg ? (
+        <div className="mt-4 rounded-2xl border border-amber-300/40 bg-black/40 p-4">
+          <p className="text-sm text-amber-200">Ambiente de teste: nenhum valor é cobrado.</p>
+          <Button
+            className="mt-3 w-full"
+            onClick={() =>
+              api
+                .confirmTournamentPay(mockReg.id)
+                .then(() => router.push(`${bsakGridHref(mockReg.id)}?payment=success`))
+                .catch((e) => setError(friendlyError(e)))
+            }
+          >
+            Simular pagamento
+          </Button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
 const inputClass =
-  "mt-1.5 w-full rounded-2xl border border-white/15 bg-racing/90 px-4 py-3.5 text-base text-white outline-none focus:border-lime";
-
-function randomPassword() {
-  return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24))));
-}
-
-function maskPhone(v: string) {
-  const all = v.replace(/\D/g, "");
-  // Preenchimento automático costuma trazer o DDI.
-  const d = (all.length > 11 && all.startsWith("55") ? all.slice(2) : all).slice(0, 11);
-  if (d.length <= 2) return d.length ? `(${d}` : "";
-  if (d.length <= 7) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
-  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
-}
+  "mt-1 w-full rounded-2xl border border-white/15 bg-racing/90 px-4 py-3 text-base text-white outline-none focus:border-lime";

@@ -36,7 +36,7 @@ export function bsakStageAnswer(stage: BsakStage) {
 const CLOSED_FAQ = [
   {
     q: "Quando é a próxima temporada?",
-    a: "As datas e os locais ainda não foram definidos. Quem está na lista de espera recebe o aviso por e-mail.",
+    a: "As datas e os locais ainda não foram definidos. Quem está na lista de espera recebe o aviso pelo telefone.",
   },
   {
     q: "A lista de espera tem custo?",
@@ -44,7 +44,7 @@ const CLOSED_FAQ = [
   },
   {
     q: "Quem pode correr?",
-    a: `Na temporada ${bsak.season}, pilotos amadores com peso corporal mínimo de 60 kg, com capacete e equipamento de segurança.`,
+    a: `Na temporada ${bsak.season}, somente pilotos amadores. Piloto federado não pode correr. Peso corporal mínimo de 60 kg, com capacete e equipamento de segurança.`,
   },
   {
     q: "Como funciona o campeonato?",
@@ -62,7 +62,7 @@ export function bsakFaqs(open: boolean) {
     },
     {
       q: "Quem pode correr?",
-      a: "Pilotos amadores com peso corporal mínimo de 60 kg. Capacete e equipamento de segurança são obrigatórios no dia.",
+      a: "Somente pilotos amadores. Piloto federado não pode correr. Peso corporal mínimo de 60 kg. Capacete e equipamento de segurança são obrigatórios no dia.",
     },
     {
       q: "Quando escolho o horário?",
@@ -90,6 +90,10 @@ export function bsakStageFaqs(stage: BsakStage) {
     {
       q: `Quanto custa a inscrição em ${stage.uf}?`,
       a: `A taxa da etapa é ${formatBRL(bsak.entryFeeReais)}, paga por Pix ou cartão.`,
+    },
+    {
+      q: "Quem pode correr?",
+      a: "Somente pilotos amadores. Piloto federado não pode correr. Peso corporal mínimo de 60 kg. Capacete e equipamento de segurança são obrigatórios no dia.",
     },
     {
       q: `Quantos pilotos de ${stage.stage} vão para a final?`,

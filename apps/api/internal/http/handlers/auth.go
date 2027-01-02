@@ -30,18 +30,27 @@ type registerReq struct {
 	Password     string `json:"password"`
 	Username     string `json:"username"`
 	DisplayName  string `json:"display_name"`
+	FullName     string `json:"full_name"`
+	CPF          string `json:"cpf"`
+	Phone        string `json:"phone"`
 	ReferralCode string `json:"referral_code"`
 }
 
 type loginReq struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
+	CPF      string `json:"cpf"`
+	Phone    string `json:"phone"`
 }
 
 func (h AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	var req registerReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_json"})
+		return
+	}
+	if strings.TrimSpace(req.CPF) != "" {
+		h.registerPilot(w, r, req)
 		return
 	}
 	user, err := h.Identity.Register(r.Context(), identity.RegisterInput{
@@ -61,13 +70,7 @@ func (h AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if h.Community != nil {
-		_ = h.Community.GrantFirstSteps(r.Context(), user.ID)
-		_, _ = h.Community.EnsureReferralCode(r.Context(), user.ID)
-		if req.ReferralCode != "" {
-			_ = h.Community.AttributeReferral(r.Context(), user.ID, req.ReferralCode)
-		}
-	}
+	h.afterRegister(r, user, req.ReferralCode)
 	h.sendWelcome(r.Context(), user)
 
 	// Auto-login so the browser keeps a session right after signup.
@@ -81,8 +84,61 @@ func (h AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, logged)
 }
 
+func (h AuthHandler) registerPilot(w http.ResponseWriter, r *http.Request, req registerReq) {
+	name := strings.TrimSpace(req.FullName)
+	if name == "" {
+		name = strings.TrimSpace(req.DisplayName)
+	}
+	user, created, err := h.Identity.RegisterPilot(r.Context(), identity.PilotInput{
+		FullName: name,
+		CPF:      req.CPF,
+		Phone:    req.Phone,
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, identity.ErrCPFTaken):
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "cpf_taken"})
+		case errors.Is(err, identity.ErrUsernameTaken):
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "username_taken"})
+		default:
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_input"})
+		}
+		return
+	}
+	if created {
+		h.afterRegister(r, user, req.ReferralCode)
+	}
+	token, logged, err := h.Identity.LoginCPF(r.Context(), req.CPF, req.Phone, r.UserAgent(), r.RemoteAddr)
+	if err != nil {
+		log.Printf("pilot auto-login: %v", err)
+		status := http.StatusOK
+		if created {
+			status = http.StatusCreated
+		}
+		writeJSON(w, status, user)
+		return
+	}
+	h.setSessionCookie(w, token)
+	status := http.StatusOK
+	if created {
+		status = http.StatusCreated
+	}
+	writeJSON(w, status, logged)
+}
+
+func (h AuthHandler) afterRegister(r *http.Request, user identity.User, referral string) {
+	if h.Community == nil {
+		return
+	}
+	_ = h.Community.GrantFirstSteps(r.Context(), user.ID)
+	_, _ = h.Community.EnsureReferralCode(r.Context(), user.ID)
+	if referral != "" {
+		_ = h.Community.AttributeReferral(r.Context(), user.ID, referral)
+	}
+}
+
 func (h AuthHandler) sendWelcome(ctx context.Context, user identity.User) {
-	if h.Mailer == nil || !h.Mailer.Enabled() {
+	if h.Mailer == nil || !h.Mailer.Enabled() || user.Email == "" {
 		return
 	}
 	subject, htmlBody, textBody := resend.Welcome(user.DisplayName, user.Username, h.SiteURL)
@@ -109,7 +165,16 @@ func (h AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_json"})
 		return
 	}
-	token, user, err := h.Identity.Login(r.Context(), req.Email, req.Password, r.UserAgent(), r.RemoteAddr)
+	var (
+		token string
+		user  identity.User
+		err   error
+	)
+	if strings.TrimSpace(req.CPF) != "" {
+		token, user, err = h.Identity.LoginCPF(r.Context(), req.CPF, req.Phone, r.UserAgent(), r.RemoteAddr)
+	} else {
+		token, user, err = h.Identity.Login(r.Context(), req.Email, req.Password, r.UserAgent(), r.RemoteAddr)
+	}
 	if err != nil {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid_credentials"})
 		return

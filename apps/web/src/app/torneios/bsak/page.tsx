@@ -45,7 +45,7 @@ export default function BsakTournamentPage() {
           "@type": "SportsEvent",
           name: `${bsak.fullNamePt} ${bsak.season}`,
           description:
-            "Campeonato brasileiro de kart amador com classificatórias estaduais e final em Betim/MG.",
+            "Campeonato brasileiro de kart amador. Somente piloto amador; federado não pode se inscrever. Classificatórias estaduais e final em Betim/MG.",
           sport: "Karting",
           startDate: bsak.classificatorias[0]?.sessionDates[0],
           endDate: `${bsak.season}-07-11`,
@@ -89,7 +89,7 @@ export default function BsakTournamentPage() {
           </h1>
           <p className="mt-3 max-w-xl text-sm text-silver md:text-base">
             {open
-              ? `${bsak.fullNamePt}. Inscrição de ${formatBRL(bsak.entryFeeReais)} por etapa e final com ${bsak.finals.slots} pilotos em ${bsak.finals.stage}.`
+              ? `${bsak.fullNamePt}. Somente piloto amador. Inscrição de ${formatBRL(bsak.entryFeeReais)} por etapa e final com ${bsak.finals.slots} pilotos em ${bsak.finals.stage}.`
               : `${bsak.fullNamePt}. As inscrições de ${bsak.season} estão encerradas. Entre na lista de espera e receba as próximas datas.`}
           </p>
           <div className="mt-5">
@@ -266,7 +266,7 @@ export default function BsakTournamentPage() {
           </h2>
           <p className="mt-2 max-w-lg text-sm text-silver">
             {open
-              ? "Inscreva-se com nome, WhatsApp e e-mail. Depois do pagamento você escolhe o horário."
+              ? "Inscreva-se com nome, CPF e telefone. Depois do pagamento você escolhe o horário."
               : "Deixe seu contato e avisamos quando a próxima temporada tiver data e local."}
           </p>
         </div>

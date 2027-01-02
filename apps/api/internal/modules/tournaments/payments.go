@@ -70,7 +70,7 @@ func (s *Service) createCheckout(ctx context.Context, ev Event, reg Registration
 			"failure": s.siteURL + "/torneios/bsak/inscrever?uf=" + url.QueryEscape(ev.UF) + "&payment=failure",
 		},
 		AutoReturn: "approved",
-		Payer:      &mercadopago.Payer{Name: reg.FullName, Email: reg.Email},
+		Payer:      payerOf(reg),
 		// Boleto compensa em dias e deixaria a vaga em aberto.
 		PaymentMethods: &mercadopago.PaymentMethods{
 			ExcludedPaymentTypes: []mercadopago.PaymentType{{ID: "ticket"}},
@@ -272,13 +272,21 @@ func (s *Service) sendPaidEmail(ctx context.Context, id uuid.UUID) {
 		Name:    reg.FullName,
 		Lines: []string{
 			fmt.Sprintf("Recebemos seu pagamento. Sua inscrição na etapa %s (%s) está confirmada.", reg.EventStageName, reg.EventDatesLabel),
-			"Falta um passo: completar os dados do piloto e escolher o horário da prova.",
+			"Falta um passo: escolher o horário da prova.",
 		},
 		Button: "Escolher meu horário",
 		URL:    s.siteURL + "/torneios/bsak/grid/" + reg.ID.String(),
-		Footer: "Se pedir login, use este mesmo e-mail e toque em “Receber link de acesso”.",
+		Footer: "Se pedir acesso, entre com o CPF e o telefone da inscrição.",
 	}
 	if err := s.mailer.SendAction(ctx, reg.Email, msg); err != nil {
 		log.Printf("tournament paid email: %v", err)
 	}
+}
+
+func payerOf(reg Registration) *mercadopago.Payer {
+	p := &mercadopago.Payer{Name: reg.FullName}
+	if reg.Email != "" {
+		p.Email = reg.Email
+	}
+	return p
 }

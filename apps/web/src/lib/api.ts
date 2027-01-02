@@ -5,6 +5,8 @@ export type ApiUser = {
   email: string;
   username: string;
   display_name: string;
+  cpf?: string;
+  phone?: string;
   roles: string[];
   email_verified: boolean;
 };
@@ -186,17 +188,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   register: (body: {
-    email: string;
-    password: string;
-    username: string;
-    display_name?: string;
+    full_name: string;
+    cpf: string;
+    phone: string;
     referral_code?: string;
   }) =>
     request<ApiUser>("/api/v1/auth/register", {
       method: "POST",
       body: JSON.stringify(body),
     }),
-  login: (body: { email: string; password: string }) =>
+  login: (body: { cpf?: string; phone?: string; email?: string; password?: string }) =>
     request<ApiUser>("/api/v1/auth/login", {
       method: "POST",
       body: JSON.stringify(body),
@@ -451,7 +452,7 @@ export const api = {
   /** Cria a inscrição pendente e devolve o checkout do Mercado Pago. */
   registerTournamentPay: (
     idOrSlug: string,
-    body: { full_name: string; phone: string; email: string; source?: string },
+    body: { full_name: string; phone: string; cpf: string; email?: string; source?: string },
   ) =>
     request<TournamentRegistration>(
       `/api/v1/tournaments/events/${encodeURIComponent(idOrSlug)}/register-pay`,
@@ -467,7 +468,8 @@ export const api = {
     uf: string;
     full_name: string;
     phone: string;
-    email: string;
+    cpf: string;
+    email?: string;
     source?: string;
   }) =>
     request<{ status: string }>("/api/v1/tournaments/waitlist", {
@@ -479,9 +481,9 @@ export const api = {
   completeTournamentProfile: (
     registrationId: string,
     body: {
-      callsign: string;
-      cpf: string;
-      instagram: string;
+      callsign?: string;
+      cpf?: string;
+      instagram?: string;
       weight_kg: number;
       time_slot_id: string;
     },
@@ -899,6 +901,7 @@ export type TournamentWaitlistEntry = {
   full_name: string;
   email: string;
   phone: string;
+  cpf?: string;
   source: string;
   created_at: string;
 };

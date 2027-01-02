@@ -68,7 +68,7 @@ export function HomeClient({ faqs }: { faqs: { q: string; a: string }[] }) {
           transition={{ duration: 0.85, ease }}
         >
           <div className="relative overflow-hidden rounded-2xl border border-white/10">
-            <div className="relative min-h-[78svh] md:min-h-[78vh]">
+            <div className="relative min-h-[calc(100svh-6.5rem)] md:min-h-[78vh]">
               <Image
                 src={brand.images.hero}
                 alt={`${brand.influencers.diogo305.name} — ${bsak.name} · Desafios Reais`}
@@ -80,7 +80,7 @@ export function HomeClient({ faqs }: { faqs: { q: string; a: string }[] }) {
               <div className="absolute inset-0 bg-gradient-to-t from-racing via-racing/55 to-racing/15" />
               <div className="absolute inset-0 bg-gradient-to-r from-racing/85 via-racing/30 to-transparent" />
 
-              <div className="relative z-10 flex h-full min-h-[78svh] flex-col justify-end p-5 pb-8 md:min-h-[78vh] md:p-10 md:pb-12">
+              <div className="relative z-10 flex h-full min-h-[calc(100svh-6.5rem)] flex-col justify-end p-5 pb-6 md:min-h-[78vh] md:p-10 md:pb-12">
                 <p className="text-xs font-semibold uppercase tracking-[0.22em] text-lime">
                   BSAK {bsak.season} · kart amador
                 </p>
@@ -101,7 +101,7 @@ export function HomeClient({ faqs }: { faqs: { q: string; a: string }[] }) {
                 </div>
                 <p className="mt-3 text-sm text-white/85">
                   {seasonOpen
-                    ? `${formatBRL(bsak.entryFeeReais)} por etapa, com Pix ou cartão. Peso mínimo de 60 kg.`
+                    ? `${formatBRL(bsak.entryFeeReais)} por etapa, com Pix ou cartão. Somente piloto amador. Peso mínimo de 60 kg.`
                     : "Sem custo."}
                 </p>
 
@@ -160,7 +160,7 @@ export function HomeClient({ faqs }: { faqs: { q: string; a: string }[] }) {
                   n: "2",
                   t: seasonOpen ? `Pague ${formatBRL(bsak.entryFeeReais)}` : "Receba as datas",
                   d: seasonOpen
-                    ? "Com nome, WhatsApp e e-mail. Depois você escolhe o horário."
+                    ? "Com nome, CPF e telefone. Depois você escolhe o horário."
                     : "Avisamos quando a próxima temporada tiver data e local.",
                 },
                 {

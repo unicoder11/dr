@@ -266,7 +266,7 @@ func (s *Service) ListPayments(ctx context.Context, actorRoles []string, f Payme
 	if includeSubmission {
 		parts = append(parts, fmt.Sprintf(`
 			SELECT p.id, 'submission'::text AS kind, p.status, p.method, p.amount_cents, p.currency,
-			       p.provider_payment_id, p.user_id, COALESCE(pr.username,''), u.email,
+			       p.provider_payment_id, p.user_id, COALESCE(pr.username,''), COALESCE(u.email, ''),
 			       p.challenge_id, COALESCE(c.slug,''), COALESCE(c.title,''), ''::text AS arena_name,
 			       p.created_at
 			FROM challenge_submission_payments p
@@ -279,7 +279,7 @@ func (s *Service) ListPayments(ctx context.Context, actorRoles []string, f Payme
 	if includeEntry {
 		parts = append(parts, fmt.Sprintf(`
 			SELECT p.id, 'entry'::text AS kind, p.status, p.method, p.amount_cents, p.currency,
-			       p.provider_payment_id, p.user_id, COALESCE(pr.username,''), u.email,
+			       p.provider_payment_id, p.user_id, COALESCE(pr.username,''), COALESCE(u.email, ''),
 			       p.challenge_id, COALESCE(c.slug,''), COALESCE(c.title,''), ''::text AS arena_name,
 			       p.created_at
 			FROM challenge_entry_payments p
@@ -301,7 +301,7 @@ func (s *Service) ListPayments(ctx context.Context, actorRoles []string, f Payme
 		parts = append(parts, fmt.Sprintf(`
 			SELECT b.id, 'booking'::text AS kind, b.status, 'mercadopago'::text AS method, b.amount_cents, b.currency,
 			       COALESCE(b.mp_payment_id, COALESCE(b.mp_preference_id, '')), b.user_id,
-			       COALESCE(pr.username,''), u.email,
+			       COALESCE(pr.username,''), COALESCE(u.email, ''),
 			       b.challenge_id, COALESCE(c.slug,''), COALESCE(c.title,''), COALESCE(a.name,''),
 			       b.created_at
 			FROM bookings b
@@ -385,7 +385,7 @@ func (s *Service) SetPaymentStatus(ctx context.Context, actorID uuid.UUID, actor
 	var r PaymentRow
 	err = s.db.QueryRow(ctx, fmt.Sprintf(`
 		SELECT p.id, $2::text, p.status, p.method, p.amount_cents, p.currency,
-		       p.provider_payment_id, p.user_id, COALESCE(pr.username,''), u.email,
+		       p.provider_payment_id, p.user_id, COALESCE(pr.username,''), COALESCE(u.email, ''),
 		       p.challenge_id, COALESCE(c.slug,''), COALESCE(c.title,''), ''::text,
 		       p.created_at
 		FROM %s p

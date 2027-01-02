@@ -41,7 +41,7 @@ func (s *Service) ListUsers(ctx context.Context, actorRoles []string) ([]UserRow
 		return nil, ErrForbidden
 	}
 	rows, err := s.db.Query(ctx, `
-		SELECT u.id, u.email, p.username, p.display_name, u.status, u.created_at
+		SELECT u.id, COALESCE(u.email, ''), p.username, p.display_name, u.status, u.created_at
 		FROM users u
 		JOIN profiles p ON p.user_id = u.id
 		ORDER BY u.created_at DESC

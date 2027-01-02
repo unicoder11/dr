@@ -1,8 +1,25 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { brand } from "@/lib/brand";
 
+const HIDDEN_ON = [
+  "/torneios/bsak/inscrever",
+  "/cadastro",
+  "/entrar",
+];
+
 export function SiteFooter() {
+  const pathname = usePathname();
+  if (HIDDEN_ON.some((path) => pathname === path || pathname.startsWith(`${path}/`))) {
+    return null;
+  }
+  if (pathname.startsWith("/torneios/bsak/grid/")) {
+    return null;
+  }
+
   return (
     <footer className="relative z-10 px-3 pb-24 md:px-6 md:pb-8">
       <div className="glass-pill mx-auto flex max-w-5xl flex-col gap-3 px-4 py-3.5 text-sm text-silver md:flex-row md:items-center md:justify-between md:gap-4 md:px-5 md:py-4">
@@ -24,15 +41,6 @@ export function SiteFooter() {
           </Link>
           <Link href="/como-funciona" className="hover:text-lime">
             Como funciona
-          </Link>
-          <Link href="/modalidades" className="hover:text-lime">
-            Modalidades
-          </Link>
-          <Link href="/arenas" className="hover:text-lime">
-            Arenas
-          </Link>
-          <Link href="/desafios" className="hover:text-lime">
-            Desafios
           </Link>
           <Link href="/torneios/bsak#agenda" className="hover:text-lime">
             BSAK · Etapas

@@ -1,5 +1,4 @@
 import { bsak, bsakFinalsPrizePool, formatBRL, isSeasonOpen } from "@/lib/bsak";
-import { modalityPages } from "@/lib/modalities";
 import { absoluteUrl } from "@/lib/seo";
 
 export const revalidate = 3600;
@@ -13,27 +12,17 @@ export function GET() {
     )
     .join("\n");
 
-  const modalities = modalityPages
-    .map((item) => `- ${item.name}: ${absoluteUrl(`/modalidades/${item.slug}`)}`)
-    .join("\n");
-
   const body = `# DESAFIOS REAIS
-> Plataforma brasileira de entretenimento competitivo. Kart amador, desafios presenciais e o campeonato BSAK.
+> Campeonato BSAK de kart amador. Classificatória no seu estado e final nacional.
 
 ## O que é
-DESAFIOS REAIS conecta desafios digitais a provas presenciais. O campeonato em destaque é o BSAK (${bsak.fullNamePt}), com inscrição de ${formatBRL(bsak.entryFeeReais)} por etapa e final em ${bsak.finals.stage}.
+DESAFIOS REAIS organiza o BSAK (${bsak.fullNamePt}), com inscrição de ${formatBRL(bsak.entryFeeReais)} por etapa e final em ${bsak.finals.stage}.
 
 ## Páginas principais
 - Home: ${absoluteUrl("/")}
 - BSAK: ${absoluteUrl("/torneios/bsak")}
-- Desafios: ${absoluteUrl("/desafios")}
-- Arenas: ${absoluteUrl("/arenas")}
-- Modalidades: ${absoluteUrl("/modalidades")}
-- Rankings: ${absoluteUrl("/rankings")}
 - Como funciona: ${absoluteUrl("/como-funciona")}
-
-## Modalidades
-${modalities}
+- Sobre: ${absoluteUrl("/sobre")}
 
 ## Etapas BSAK ${bsak.season}${open ? "" : " (inscrições encerradas; lista de espera aberta para a próxima temporada)"}
 ${stages}
@@ -41,6 +30,8 @@ ${stages}
 ## Fatos oficiais
 - Formato da classificatória: ${bsak.formatLabel}
 - Inscrição: ${formatBRL(bsak.entryFeeReais)}
+- Cadastro: nome, CPF e telefone
+- Elegibilidade: somente piloto amador; piloto federado não pode se inscrever
 - Finais: ${bsak.finals.datesLabel} · ${bsak.finals.stage} · ${bsak.finals.slots} pilotos
 - Premiação divulgada em ${bsak.season}: R$ 700 mil no total, sendo ${formatBRL(bsakFinalsPrizePool)} na final e ${formatBRL(bsak.qualifierPrizePool)} nas etapas
 

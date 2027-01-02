@@ -75,11 +75,12 @@ func (h TournamentsHandler) RegisterAndPay(w http.ResponseWriter, r *http.Reques
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_json"})
 		return
 	}
-	// Lean checkout: nome + telefone + e-mail only. Slot/profile after payment.
+	// Checkout: nome + CPF + telefone. Horário depois do pagamento.
 	reg, err := h.Svc.RegisterHold(r.Context(), actor, r.PathValue("idOrSlug"), tournaments.RegistrationInput{
 		FullName: body.FullName,
 		Phone:    body.Phone,
 		Email:    body.Email,
+		CPF:      body.CPF,
 		Source:   body.Source,
 	})
 	if err != nil {
@@ -123,6 +124,7 @@ func (h TournamentsHandler) JoinWaitlist(w http.ResponseWriter, r *http.Request)
 		FullName string `json:"full_name"`
 		Email    string `json:"email"`
 		Phone    string `json:"phone"`
+		CPF      string `json:"cpf"`
 		Source   string `json:"source"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&body); err != nil {

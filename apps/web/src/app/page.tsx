@@ -16,7 +16,7 @@ export function generateMetadata(): Metadata {
       ? `BSAK · ${formatBRL(bsak.entryFeeReais)} · R$ 700 mil em prêmios`
       : "BSAK · campeonato brasileiro de kart amador",
     description: open
-      ? `Campeonato brasileiro de kart amador. Classificatória no seu estado e final em ${bsak.finals.stage}. Inscrição ${formatBRL(bsak.entryFeeReais)}.`
+      ? `Campeonato brasileiro de kart amador. Somente piloto amador; federado não pode se inscrever. Classificatória no seu estado e final em ${bsak.finals.stage}. Inscrição ${formatBRL(bsak.entryFeeReais)}.`
       : "Campeonato brasileiro de kart amador. Entre na lista de espera e receba as datas da próxima temporada no seu estado.",
     path: "/",
     image: brand.images.hero,

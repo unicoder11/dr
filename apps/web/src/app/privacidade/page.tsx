@@ -13,9 +13,9 @@ export default function PrivacidadePage() {
       <h1 className="font-display text-5xl text-white">Privacidade</h1>
       <div className="mt-6 space-y-5 text-silver">
         <p>
-          <strong className="text-white">O que coletamos.</strong> Na lista de espera: nome, e-mail,
-          telefone, estado e a origem da visita. Na inscrição, também CPF, peso, Instagram e horário
-          de prova.
+          <strong className="text-white">O que coletamos.</strong> Na inscrição e na lista de espera:
+          nome, CPF, telefone, estado e a origem da visita. Depois do pagamento, o horário da prova
+          e a confirmação de peso mínimo.
         </p>
         <p>
           <strong className="text-white">Para que usamos.</strong> Para avisar sobre o campeonato,
@@ -23,7 +23,7 @@ export default function PrivacidadePage() {
         </p>
         <p>
           <strong className="text-white">Com quem compartilhamos.</strong> Mercado Pago processa os
-          pagamentos do BSAK, Resend envia os e-mails e o Google Tag Manager mede o uso do site.
+          pagamentos do BSAK e o Google Tag Manager mede o uso do site.
         </p>
         <p>
           <strong className="text-white">Como pedir acesso, correção ou exclusão.</strong> Escreva

@@ -577,6 +577,8 @@ export default function BsakGridPage() {
           </div>
         ) : null}
 
+        {needsProfile ? null : (
+        <>
         <div className="relative overflow-hidden rounded-[2rem] border border-lime/35 bg-gradient-to-br from-lime/20 via-black/50 to-racing/80 p-6 shadow-[0_0_80px_rgba(184,255,60,0.18)] md:p-10">
           <div className="pointer-events-none absolute -right-10 -top-10 h-56 w-56 rounded-full bg-lime/25 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-16 left-10 h-48 w-48 rounded-full bg-white/10 blur-3xl" />
@@ -684,7 +686,7 @@ export default function BsakGridPage() {
               <p className="mt-2 text-sm text-silver">
                 {checking
                   ? "Se você já pagou, não pague de novo. A confirmação costuma levar poucos instantes."
-                  : "Se você já pagou, avisaremos por e-mail assim que a confirmação chegar. Se ainda não, finalize para garantir a vaga."}
+                  : "Se você já pagou, a confirmação aparece aqui. Se ainda não, finalize para garantir a vaga."}
               </p>
               {!checking ? (
                 <Button href={bsakInscreverHref(reg.event_uf || "")} className="mt-4">
@@ -806,8 +808,7 @@ export default function BsakGridPage() {
                   Lembretes
                 </p>
                 <p className="mt-2 text-sm text-silver">
-                  D-7, D-1 e 2h antes do turno. Salve no calendário ou mande para você no WhatsApp /
-                  e-mail.
+                  D-7, D-1 e 2h antes do turno. Salve no calendário ou mande para você no WhatsApp.
                 </p>
                 <ul className="mt-4 space-y-2 text-sm text-silver">
                   <li>· Check-in digital · 7 dias antes</li>
@@ -923,6 +924,8 @@ export default function BsakGridPage() {
             BSAK
           </Button>
         </div>
+        </>
+        )}
       </div>
     </GlassShell>
   );

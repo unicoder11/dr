@@ -9,9 +9,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
-	"net/url"
 	"os"
-	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -109,21 +107,19 @@ func TestBsakFunnel(t *testing.T) {
 	}
 
 	email := fmt.Sprintf("p%d@test.dev", time.Now().UnixNano())
-	lead := map[string]any{"full_name": "Piloto Um", "phone": "(11) 99999-9999", "email": email, "source": "ref=diogo305"}
+	cpf := "52998224725"
+	lead := map[string]any{"full_name": "Piloto Um", "phone": "(11) 99999-9999", "cpf": cpf, "email": email, "source": "ref=diogo305"}
 
-	// Lista de espera: idempotente, um único e-mail.
-	wait := map[string]any{"uf": "sp", "full_name": "Piloto Um", "phone": "11999999999", "email": email, "source": "ref=diogo305"}
+	// Lista de espera: idempotente por CPF.
+	wait := map[string]any{"uf": "sp", "full_name": "Piloto Um", "phone": "11999999999", "cpf": cpf, "source": "ref=diogo305"}
 	for i := 0; i < 2; i++ {
 		code, body := call("POST", "/api/v1/tournaments/waitlist", wait)
 		expect("waitlist", code, 200, body)
 	}
-	if len(mails) != 1 {
-		t.Fatalf("waitlist mails: %d", len(mails))
-	}
-	code, body := call("POST", "/api/v1/tournaments/waitlist", map[string]any{"uf": "SP", "full_name": "x", "phone": "1", "email": "x"})
+	code, body := call("POST", "/api/v1/tournaments/waitlist", map[string]any{"uf": "SP", "full_name": "x", "phone": "1", "cpf": "1"})
 	expect("bad waitlist", code, 400, body)
 
-	code, body = call("POST", "/api/v1/auth/register", map[string]any{"email": email, "password": "12345678", "username": strings.Split(email, "@")[0], "display_name": "Piloto"})
+	code, body = call("POST", "/api/v1/auth/register", map[string]any{"full_name": "Piloto Um", "cpf": cpf, "phone": "11999999999"})
 	expect("register", code, 201, body)
 
 	// Etapa encerrada não vende.
@@ -193,37 +189,25 @@ func TestBsakFunnel(t *testing.T) {
 	code, body = call("POST", "/webhook?topic=merchant_order&id=9", nil)
 	expect("merchant order", code, 200, body)
 
-	// Link de acesso, com um navegador sem sessão.
+	// Acesso com CPF e telefone, com um navegador sem sessão.
 	client.Jar, _ = cookiejar.New(nil)
-	code, body = call("POST", "/magic", map[string]any{"email": "ninguem@test.dev"})
-	expect("magic unknown", code, 200, body)
-	n := len(mails)
-	code, body = call("POST", "/magic", map[string]any{"email": email, "next": "/app"})
-	expect("magic", code, 200, body)
-	var token string
-	for i := 0; i < 50 && token == ""; i++ {
-		time.Sleep(20 * time.Millisecond)
-		mu.Lock()
-		if len(mails) > n {
-			if m := regexp.MustCompile(`token=([\w-]+)`).FindStringSubmatch(mails[len(mails)-1]); m != nil {
-				token, _ = url.QueryUnescape(m[1])
-			}
-		}
-		mu.Unlock()
-	}
-	code, body = call("POST", "/consume", map[string]any{"token": token})
-	expect("consume", code, 200, body)
+	code, body = call("POST", "/api/v1/auth/login", map[string]any{"cpf": cpf, "phone": "11999999999"})
+	expect("login cpf", code, 200, body)
 	code, body = call("GET", "/api/v1/auth/me", nil)
 	expect("me", code, 200, body)
-	code, body = call("POST", "/consume", map[string]any{"token": token})
-	expect("reuse", code, 401, body)
+	code, body = call("POST", "/api/v1/auth/login", map[string]any{"cpf": cpf, "phone": "11000000000"})
+	expect("login wrong phone", code, 401, body)
+	code, body = call("POST", "/api/v1/auth/login", map[string]any{"cpf": cpf, "phone": "11999999999"})
+	expect("login again", code, 200, body)
 
 	// Outro piloto: a única vaga já foi vendida.
 	client.Jar, _ = cookiejar.New(nil)
-	other := "o" + email
-	code, body = call("POST", "/api/v1/auth/register", map[string]any{"email": other, "password": "12345678", "username": strings.Split(other, "@")[0]})
+	code, body = call("POST", "/api/v1/auth/register", map[string]any{"full_name": "Piloto Dois", "cpf": "11144477735", "phone": "11988887777"})
 	expect("register other", code, 201, body)
-	lead["email"] = other
+	lead["cpf"] = "11144477735"
+	lead["full_name"] = "Piloto Dois"
+	lead["phone"] = "11988887777"
+	delete(lead, "email")
 	code, body = call("POST", "/api/v1/tournaments/events/SP/register-pay", lead)
 	expect("full", code, 409, body)
 	if body["error"] != "event_full" {

@@ -126,7 +126,7 @@ export default async function BsakStagePage({ params }: Props) {
         </h2>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-silver">
           {open
-            ? `Pague ${formatBRL(bsak.entryFeeReais)} com Pix ou cartão e escolha seu horário em seguida, entre 09h e 20h. Peso mínimo de 60 kg, com capacete e equipamento de segurança. Os melhores vão à final em ${bsak.finals.stage}.`
+            ? `Pague ${formatBRL(bsak.entryFeeReais)} com Pix ou cartão e escolha seu horário em seguida, entre 09h e 20h. Somente piloto amador: federado não pode se inscrever. Peso mínimo de 60 kg, com capacete e equipamento de segurança. Os melhores vão à final em ${bsak.finals.stage}.`
             : "Deixe seu contato e avisamos quando a próxima temporada tiver data e local. Sem custo."}
         </p>
         <div className="mt-6 flex flex-wrap gap-3">

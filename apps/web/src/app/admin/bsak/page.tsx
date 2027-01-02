@@ -130,9 +130,9 @@ function BsakAdmin() {
 
   function exportWaitlist() {
     downloadCsv("bsak-lista-de-espera.csv", [
-      "criado_em,uf,nome,email,telefone,origem",
+      "criado_em,uf,nome,cpf,telefone,origem",
       ...waitlist.map((w) =>
-        [w.created_at, w.uf, w.full_name, w.email, w.phone, w.source].map(csvEscape).join(","),
+        [w.created_at, w.uf, w.full_name, w.cpf || "", w.phone, w.source].map(csvEscape).join(","),
       ),
     ]);
   }
@@ -393,7 +393,7 @@ function BsakAdmin() {
                   <td className="px-4 py-3 font-semibold text-lime">{w.uf}</td>
                   <td className="px-4 py-3 text-white">{w.full_name}</td>
                   <td className="px-4 py-3">
-                    {w.email} · {w.phone}
+                    {w.cpf || w.email || "—"} · {w.phone}
                   </td>
                   <td className="px-4 py-3">{w.source || "—"}</td>
                 </tr>

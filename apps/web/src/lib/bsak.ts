@@ -391,3 +391,7 @@ export function isSeasonOpen(now = new Date()) {
 }
 
 export const bsakSignupHref = "/torneios/bsak/inscrever";
+
+/** Elegibilidade: o BSAK é só para piloto amador. */
+export const bsakAmateurOnly =
+  "Somente piloto amador. Piloto federado não pode se inscrever.";

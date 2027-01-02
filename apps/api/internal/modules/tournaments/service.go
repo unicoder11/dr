@@ -319,21 +319,40 @@ func (s *Service) ListAvailability(ctx context.Context, idOrSlugOrUF, date strin
 	return out, rows.Err()
 }
 
-func (s *Service) validateLeanInput(in RegistrationInput) (fullName, phone, email string, err error) {
+func (s *Service) validateLeanInput(in RegistrationInput) (fullName, phone, email, cpf string, err error) {
 	fullName = strings.TrimSpace(in.FullName)
 	phone = digitsOnly(in.Phone)
-	email = strings.TrimSpace(strings.ToLower(in.Email))
-	if fullName == "" || len(phone) < 10 || !looksLikeEmail(email) {
-		return "", "", "", ErrInvalidInput
+	if len(phone) > 11 && strings.HasPrefix(phone, "55") {
+		phone = phone[2:]
 	}
-	return fullName, phone, email, nil
+	email = strings.TrimSpace(strings.ToLower(in.Email))
+	cpf = digitsOnly(in.CPF)
+	if fullName == "" || len(phone) < 10 || !validCPF(cpf) {
+		return "", "", "", "", ErrInvalidInput
+	}
+	if email != "" && !looksLikeEmail(email) {
+		return "", "", "", "", ErrInvalidInput
+	}
+	return fullName, phone, email, cpf, nil
 }
 
-func (s *Service) validateProfileInput(in RegistrationInput) (callsign, cpf, instagram string, err error) {
+func (s *Service) validateProfileInput(in RegistrationInput, existing Registration) (callsign, cpf, instagram string, err error) {
 	callsign = strings.TrimSpace(in.Callsign)
+	if callsign == "" {
+		callsign = strings.TrimSpace(existing.Callsign)
+	}
+	if callsign == "" {
+		callsign = firstName(existing.FullName)
+	}
 	cpf = digitsOnly(in.CPF)
+	if cpf == "" {
+		cpf = digitsOnly(existing.CPF)
+	}
 	instagram = normalizeInstagram(in.Instagram)
-	if callsign == "" || len(cpf) != 11 || !validCPF(cpf) || instagram == "" {
+	if instagram == "" {
+		instagram = existing.Instagram
+	}
+	if callsign == "" || len(cpf) != 11 || !validCPF(cpf) {
 		return "", "", "", ErrInvalidInput
 	}
 	if in.WeightKG < 60 {
@@ -345,9 +364,17 @@ func (s *Service) validateProfileInput(in RegistrationInput) (callsign, cpf, ins
 	return callsign, cpf, instagram, nil
 }
 
+func firstName(full string) string {
+	parts := strings.Fields(strings.TrimSpace(full))
+	if len(parts) == 0 {
+		return "Piloto"
+	}
+	return parts[0]
+}
+
 // RegisterHold creates a lean pending inscription (nome/tel/email). Slot is chosen after payment.
 func (s *Service) RegisterHold(ctx context.Context, actor IdentityActor, idOrSlugOrUF string, in RegistrationInput) (Registration, error) {
-	fullName, phone, email, err := s.validateLeanInput(in)
+	fullName, phone, email, cpf, err := s.validateLeanInput(in)
 	if err != nil {
 		return Registration{}, err
 	}
@@ -422,17 +449,17 @@ func (s *Service) RegisterHold(ctx context.Context, actor IdentityActor, idOrSlu
 			UPDATE tournament_registrations
 			SET fee_cents = $2, method = 'mercadopago', payment_status = 'pending',
 			    provider_payment_id = NULL, raw_payload = $3::jsonb, paid_at = NULL,
-			    full_name = $4, phone = $5, email = $6, time_slot_id = NULL, created_at = $7,
-			    source = CASE WHEN $8 <> '' THEN $8 ELSE source END
+			    full_name = $4, phone = $5, email = $6, cpf = $7, time_slot_id = NULL, created_at = $8,
+			    source = CASE WHEN $9 <> '' THEN $9 ELSE source END
 			WHERE id = $1
-		`, regID, ev.FeeCents, raw, fullName, phone, email, now, cleanSource(in.Source))
+		`, regID, ev.FeeCents, raw, fullName, phone, email, cpf, now, cleanSource(in.Source))
 	} else {
 		_, err = tx.Exec(ctx, `
 			INSERT INTO tournament_registrations (
 				id, event_id, user_id, fee_cents, currency, method, payment_status, raw_payload,
-				full_name, phone, email, created_at, source
-			) VALUES ($1,$2,$3,$4,'BRL','mercadopago','pending',$5::jsonb,$6,$7,$8,$9,$10)
-		`, regID, ev.ID, actor.ID, ev.FeeCents, raw, fullName, phone, email, now, cleanSource(in.Source))
+				full_name, phone, email, cpf, created_at, source
+			) VALUES ($1,$2,$3,$4,'BRL','mercadopago','pending',$5::jsonb,$6,$7,$8,$9,$10,$11)
+		`, regID, ev.ID, actor.ID, ev.FeeCents, raw, fullName, phone, email, cpf, now, cleanSource(in.Source))
 	}
 	if err != nil {
 		return Registration{}, err
@@ -465,9 +492,8 @@ func (s *Service) RegisterHold(ctx context.Context, actor IdentityActor, idOrSlu
 
 // CompleteProfile fills pilot details and books a 20-min slot after payment.
 func (s *Service) CompleteProfile(ctx context.Context, actor IdentityActor, registrationID uuid.UUID, in RegistrationInput) (Registration, error) {
-	callsign, cpf, instagram, err := s.validateProfileInput(in)
-	if err != nil {
-		return Registration{}, err
+	if in.WeightKG == 0 {
+		in.WeightKG = 60
 	}
 
 	tx, err := s.db.Begin(ctx)
@@ -504,6 +530,11 @@ func (s *Service) CompleteProfile(ctx context.Context, actor IdentityActor, regi
 	}
 	if reg.PaymentStatus != "paid" {
 		return Registration{}, ErrInvalidInput
+	}
+
+	callsign, cpf, instagram, err := s.validateProfileInput(in, reg)
+	if err != nil {
+		return Registration{}, err
 	}
 
 	s.releaseExpiredHolds(ctx, eventID)
@@ -642,7 +673,7 @@ func (s *Service) GetMine(ctx context.Context, userID, registrationID uuid.UUID)
 	r.TimeSlotID = slotID
 	r.SlotStartsAt = starts
 	r.SlotEndsAt = ends
-	r.ProfileComplete = r.PaymentStatus == "paid" && r.Callsign != "" && r.CPF != "" && r.TimeSlotID != nil
+	r.ProfileComplete = r.PaymentStatus == "paid" && r.CPF != "" && r.TimeSlotID != nil
 	if r.PaymentStatus == "paid" {
 		r.GridNumber = s.gridNumber(ctx, r.EventID, r.ID, r.PaidAt, r.CreatedAt)
 	}
@@ -798,10 +829,11 @@ func (s *Service) AdminList(ctx context.Context, filter AdminListFilter) ([]Regi
 		       COALESCE(r.instagram,''), r.weight_kg, r.time_slot_id,
 		       ts.starts_at, ts.ends_at,
 		       e.slug, e.uf, e.stage_name, e.dates_label,
-		       u.email, u.display_name, u.username
+		       COALESCE(u.email, ''), COALESCE(p.display_name, ''), COALESCE(p.username, '')
 		FROM tournament_registrations r
 		JOIN tournament_events e ON e.id = r.event_id
 		JOIN users u ON u.id = r.user_id
+		LEFT JOIN profiles p ON p.user_id = u.id
 		LEFT JOIN tournament_time_slots ts ON ts.id = r.time_slot_id
 		WHERE ($1 = '' OR e.uf = $1)
 		  AND ($2 = '' OR r.payment_status = $2)
@@ -851,7 +883,7 @@ func scanRegistrations(rows pgx.Rows, withUser bool) ([]Registration, error) {
 		r.TimeSlotID = slotID
 		r.SlotStartsAt = starts
 		r.SlotEndsAt = ends
-		r.ProfileComplete = r.PaymentStatus == "paid" && r.Callsign != "" && r.CPF != "" && r.TimeSlotID != nil
+		r.ProfileComplete = r.PaymentStatus == "paid" && r.CPF != "" && r.TimeSlotID != nil
 		out = append(out, r)
 	}
 	return out, rows.Err()
@@ -891,7 +923,7 @@ func (s *Service) getRegistration(ctx context.Context, id uuid.UUID) (Registrati
 	r.TimeSlotID = slotID
 	r.SlotStartsAt = starts
 	r.SlotEndsAt = ends
-	r.ProfileComplete = r.PaymentStatus == "paid" && r.Callsign != "" && r.CPF != "" && r.TimeSlotID != nil
+	r.ProfileComplete = r.PaymentStatus == "paid" && r.CPF != "" && r.TimeSlotID != nil
 	if r.PaymentStatus == "paid" {
 		r.GridNumber = s.gridNumber(ctx, r.EventID, r.ID, r.PaidAt, r.CreatedAt)
 	}
